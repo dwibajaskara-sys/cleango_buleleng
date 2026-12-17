@@ -46,3 +46,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Environment variables
+.env
+*.env
+.env*
+
+# Local Flutter compile-time configuration
+dart_defines.json
+
