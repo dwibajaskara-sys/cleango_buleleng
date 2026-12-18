@@ -87,7 +87,7 @@
 | ID | Task | Prioritas | Bergantung pada | Target | Status |
 |---|---|---|---|---|---|
 | T11 | Screen 6 Home Pelanggan (+ kartu order aktif → Screen 10) | Must | T03a, T04 | CP2 | DOING |
-| T12 | Screen 7 Detail Layanan | Must | T11 | CP2 | TODO |
+| T12 | Screen 7 Detail Layanan | Must | T11 | CP2 | DOING |
 | T13 | Screen 8 Form Order + GPS + foto + `draft_dao` (SQLite) + validasi sesuai ARCH §3.1 (radius, jadwal ≥ 2 jam, luas/durasi) | Must | T03b (`buat_order`), T04 | CP3 | TODO |
 | T14 | Screen 9 Ringkasan Estimasi (harga pokok + add-on, batas maks. biaya jarak, total maksimal) + konfirmasi order | Must | T13 | CP3 | TODO |
 | T15 | Screen 10 Timeline + rating mitra + dialog persetujuan biaya + dialog komplain (sejak `diambil_mitra`) + batal | Must | T14, T19 | CP4 | TODO |

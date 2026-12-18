@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../features/customer/home/customer_home_screen.dart';
+import '../../features/customer/home/customer_service_detail_screen.dart';
 import '../../features/customer/repository/customer_home_repository.dart';
+import '../../features/customer/repository/customer_service_detail_repository.dart';
 import '../../models/profile.dart';
+import '../../models/service.dart';
 import '../config/supabase_client.dart';
 import '../theme/app_spacing.dart';
 
@@ -62,8 +65,23 @@ class AppRouter {
     AppRoutes.customerHome: (_) => CustomerHomeScreen(
       dataSource: CustomerHomeRepository(AppSupabase.client),
     ),
-    AppRoutes.serviceDetail: (_) =>
-        const AppRoutePlaceholder(screenNumber: 7, title: 'Detail Layanan'),
+    AppRoutes.serviceDetail: (context) {
+      final service = ModalRoute.of(context)?.settings.arguments;
+      if (service is! Service) {
+        return const AppRoutePlaceholder(
+          screenNumber: 7,
+          title: 'Detail Layanan',
+          description:
+              'Data layanan tidak tersedia. Kembali ke beranda dan pilih '
+              'layanan kembali.',
+        );
+      }
+
+      return CustomerServiceDetailScreen(
+        service: service,
+        dataSource: CustomerServiceDetailRepository(AppSupabase.client),
+      );
+    },
     AppRoutes.orderForm: (_) => const AppRoutePlaceholder(
       screenNumber: 8,
       title: 'Form Order, Pin GPS, dan Foto',
