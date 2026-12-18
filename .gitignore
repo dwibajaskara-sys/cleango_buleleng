@@ -47,16 +47,21 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Rahasia & kunci
+# Rahasia & kunci (JANGAN DI-COMMIT)
 .env
+.env.*
+env.json
+dart_defines.json
 *.keystore
+*.jks
 key.properties
 google-services.json
+local.properties
+
+# Supabase CLI (file lokal)
+supabase/.temp/
+supabase/.branches/
 
 # Build
 build/
 .dart_tool/
-
-# Local Flutter compile-time configuration
-dart_defines.json
-
