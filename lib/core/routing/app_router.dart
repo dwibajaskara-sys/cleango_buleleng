@@ -1,0 +1,172 @@
+import 'package:flutter/material.dart';
+
+import '../../models/profile.dart';
+import '../theme/app_spacing.dart';
+
+class AppRoutes {
+  const AppRoutes._();
+
+  static const splash = '/splash';
+  static const login = '/login';
+  static const registerCustomer = '/register/customer';
+  static const registerMitra = '/register/mitra';
+  static const forgotPassword = '/forgot-password';
+  static const customerHome = '/customer/home';
+  static const serviceDetail = '/customer/service-detail';
+  static const orderForm = '/customer/order-form';
+  static const priceSummary = '/customer/price-summary';
+  static const orderTimeline = '/customer/order-timeline';
+  static const payment = '/customer/payment';
+  static const rating = '/customer/rating';
+  static const customerHistory = '/customer/history';
+  static const mitraDashboard = '/mitra/dashboard';
+  static const mitraOrderDetail = '/mitra/order-detail';
+  static const mitraWork = '/mitra/work';
+  static const additionalCost = '/mitra/additional-cost';
+  static const mitraEarnings = '/mitra/earnings';
+  static const adminVerifyMitra = '/admin/verify-mitra';
+  static const adminManageServices = '/admin/services';
+  static const adminMonitoring = '/admin/monitoring';
+  static const profileSettings = '/profile';
+}
+
+class AppRouter {
+  const AppRouter._();
+
+  static final Map<String, WidgetBuilder> routes = {
+    AppRoutes.splash: (_) => const AppRoutePlaceholder(
+      screenNumber: 1,
+      title: 'Splash dan Cek Sesi',
+    ),
+    AppRoutes.login: (_) =>
+        const AppRoutePlaceholder(screenNumber: 2, title: 'Login'),
+    AppRoutes.registerCustomer: (_) =>
+        const AppRoutePlaceholder(screenNumber: 3, title: 'Register Pelanggan'),
+    AppRoutes.registerMitra: (_) => const AppRoutePlaceholder(
+      screenNumber: 4,
+      title: 'Register Mitra dan Upload Dokumen',
+    ),
+    AppRoutes.forgotPassword: (_) =>
+        const AppRoutePlaceholder(screenNumber: 5, title: 'Lupa Password'),
+    AppRoutes.customerHome: (_) =>
+        const AppRoutePlaceholder(screenNumber: 6, title: 'Home Pelanggan'),
+    AppRoutes.serviceDetail: (_) =>
+        const AppRoutePlaceholder(screenNumber: 7, title: 'Detail Layanan'),
+    AppRoutes.orderForm: (_) => const AppRoutePlaceholder(
+      screenNumber: 8,
+      title: 'Form Order, Pin GPS, dan Foto',
+    ),
+    AppRoutes.priceSummary: (_) => const AppRoutePlaceholder(
+      screenNumber: 9,
+      title: 'Ringkasan Estimasi Harga',
+    ),
+    AppRoutes.orderTimeline: (_) => const AppRoutePlaceholder(
+      screenNumber: 10,
+      title: 'Timeline Status Order',
+    ),
+    AppRoutes.payment: (_) => const AppRoutePlaceholder(
+      screenNumber: 11,
+      title: 'Pembayaran dan Bukti',
+    ),
+    AppRoutes.rating: (_) =>
+        const AppRoutePlaceholder(screenNumber: 12, title: 'Rating dan Ulasan'),
+    AppRoutes.customerHistory: (_) => const AppRoutePlaceholder(
+      screenNumber: 13,
+      title: 'Riwayat Order Pelanggan',
+    ),
+    AppRoutes.mitraDashboard: (_) => const AppRoutePlaceholder(
+      screenNumber: 14,
+      title: 'Dashboard Mitra',
+      description: 'Status verifikasi mitra akan ditampilkan di halaman ini.',
+    ),
+    AppRoutes.mitraOrderDetail: (_) => const AppRoutePlaceholder(
+      screenNumber: 15,
+      title: 'Detail Order Mitra',
+    ),
+    AppRoutes.mitraWork: (_) =>
+        const AppRoutePlaceholder(screenNumber: 16, title: 'Halaman Kerja'),
+    AppRoutes.additionalCost: (_) => const AppRoutePlaceholder(
+      screenNumber: 17,
+      title: 'Ajukan Biaya Tambahan',
+    ),
+    AppRoutes.mitraEarnings: (_) => const AppRoutePlaceholder(
+      screenNumber: 18,
+      title: 'Pendapatan, Rating, dan Riwayat Mitra',
+    ),
+    AppRoutes.adminVerifyMitra: (_) => const AppRoutePlaceholder(
+      screenNumber: 19,
+      title: 'Admin: Verifikasi Mitra',
+    ),
+    AppRoutes.adminManageServices: (_) => const AppRoutePlaceholder(
+      screenNumber: 20,
+      title: 'Admin: Kelola Layanan dan Tarif',
+    ),
+    AppRoutes.adminMonitoring: (_) => const AppRoutePlaceholder(
+      screenNumber: 21,
+      title: 'Admin: Monitoring dan Komplain',
+    ),
+    AppRoutes.profileSettings: (_) => const AppRoutePlaceholder(
+      screenNumber: 22,
+      title: 'Profil dan Pengaturan',
+    ),
+  };
+
+  static String homeRouteForProfile(Profile? profile) {
+    if (profile == null) {
+      return AppRoutes.login;
+    }
+
+    return switch (profile.role) {
+      ProfileRole.pelanggan => AppRoutes.customerHome,
+      ProfileRole.mitra => AppRoutes.mitraDashboard,
+      ProfileRole.admin => AppRoutes.adminVerifyMitra,
+    };
+  }
+
+  static Route<dynamic> onUnknownRoute(RouteSettings settings) {
+    return MaterialPageRoute<void>(
+      settings: settings,
+      builder: (_) => const AppRoutePlaceholder(
+        screenNumber: 2,
+        title: 'Login',
+        description: 'Halaman yang diminta tidak tersedia.',
+      ),
+    );
+  }
+}
+
+class AppRoutePlaceholder extends StatelessWidget {
+  const AppRoutePlaceholder({
+    super.key,
+    required this.screenNumber,
+    required this.title,
+    this.description = 'Tampilan fitur akan dibuat pada task screen terkait.',
+  });
+
+  final int screenNumber;
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Screen $screenNumber',
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(description, textAlign: TextAlign.center),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
