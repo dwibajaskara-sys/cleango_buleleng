@@ -19,7 +19,7 @@ class ErrorState extends StatelessWidget {
             Icon(
               Icons.error_outline,
               color: Theme.of(context).colorScheme.error,
-              size: 48,
+              size: AppSpacing.minTouchTarget,
             ),
             const SizedBox(height: AppSpacing.lg),
             Text(

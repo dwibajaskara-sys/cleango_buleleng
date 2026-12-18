@@ -26,7 +26,9 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ExcludeSemantics(child: Icon(icon, size: 48)),
+            ExcludeSemantics(
+              child: Icon(icon, size: AppSpacing.minTouchTarget),
+            ),
             const SizedBox(height: AppSpacing.lg),
             Text(
               title,
