@@ -11,6 +11,8 @@ import '../../features/customer/order/order_form_device_services.dart';
 import '../../features/customer/payment/customer_payment_proof_picker.dart';
 import '../../features/customer/payment/customer_payment_repository.dart';
 import '../../features/customer/payment/customer_payment_screen.dart';
+import '../../features/customer/rating/customer_rating_repository.dart';
+import '../../features/customer/rating/customer_rating_screen.dart';
 import '../../features/customer/home/customer_home_screen.dart';
 import '../../features/customer/home/customer_service_detail_screen.dart';
 import '../../features/customer/repository/customer_home_repository.dart';
@@ -170,8 +172,23 @@ class AppRouter {
         proofPicker: ImagePickerCustomerPaymentProofPicker(),
       );
     },
-    AppRoutes.rating: (_) =>
-        const AppRoutePlaceholder(screenNumber: 12, title: 'Rating dan Ulasan'),
+    AppRoutes.rating: (context) {
+      final order = ModalRoute.of(context)?.settings.arguments;
+      if (order is! Order) {
+        return const AppRoutePlaceholder(
+          screenNumber: 12,
+          title: 'Rating dan Ulasan',
+          description:
+              'Data pesanan tidak tersedia. Kembali ke timeline dan pilih '
+              'pesanan selesai.',
+        );
+      }
+
+      return CustomerRatingScreen(
+        order: order,
+        dataSource: CustomerRatingRepository(AppSupabase.client),
+      );
+    },
     AppRoutes.customerHistory: (_) => const AppRoutePlaceholder(
       screenNumber: 13,
       title: 'Riwayat Order Pelanggan',
