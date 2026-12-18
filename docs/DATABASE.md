@@ -76,6 +76,25 @@ Role selain `mitra` otomatis menjadi `pelanggan`. Setelah `signUp`, sesi langsun
 `titik_pusat_lat`, `titik_pusat_lng`, `radius_max_km`=10, `gratis_km`=3, `tarif_per_km`=2000, `biaya_jarak_maks`=20000, `batas_biaya_tambahan_persen`=50, `kedaluwarsa_menit`=30, `jadwal_min_jam`=2, `jadwal_maks_hari`=7, `persetujuan_biaya_menit`=30, `komplain_maks_hari`=3.
 Baca dari tabel, **jangan hardcode** (mis. di `price_calculator` untuk `biaya_jarak_maks`).
 
+### 3.3 Draft Order Pelanggan (SQLite lokal)
+
+Draft disimpan lokal di tabel `draft_order`; tabel ini **bukan** bagian dari Supabase
+dan tidak memerlukan perubahan skema atau RLS Supabase.
+
+| Kolom | Tipe | Catatan |
+|---|---|---|
+| `user_id` | TEXT, UNIQUE, NOT NULL | Satu draft per pengguna |
+| `service_id`, `alamat`, `kecamatan` | TEXT | Kecamatan wajib diisi di Form Order dan dikirim terpisah sebagai `p_kecamatan` ke RPC `buat_order` |
+| `lat`, `lng`, `faktor_satuan` | REAL | Pin lokasi dan luas/durasi |
+| `jadwal` | TEXT | ISO 8601 UTC |
+| `catatan`, `foto_lokasi_path` | TEXT | Path foto lokal berada di folder dokumen aplikasi |
+| `addon_ids` | TEXT | JSON array ID add-on |
+| `updated_at` | TEXT | ISO 8601 UTC |
+
+Database lokal versi 2 menambahkan kolom nullable `kecamatan` melalui
+`ALTER TABLE draft_order ADD COLUMN kecamatan TEXT`. Draft lama tetap terbaca;
+pengguna perlu mengisi Kecamatan sebelum melanjutkan order.
+
 ---
 
 ## 4. View (read-only)

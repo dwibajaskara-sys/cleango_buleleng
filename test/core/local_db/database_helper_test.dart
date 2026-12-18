@@ -20,6 +20,7 @@ void main() {
           'user_id',
           'service_id',
           'alamat',
+          'kecamatan',
           'lat',
           'lng',
           'jadwal',
@@ -33,6 +34,13 @@ void main() {
       expect(
         DatabaseHelper.draftOrderTableSql,
         contains('user_id TEXT NOT NULL UNIQUE'),
+      );
+    });
+
+    test('draft_order upgrade adds kecamatan for existing drafts', () {
+      expect(
+        DatabaseHelper.draftOrderKecamatanUpgradeSql,
+        'ALTER TABLE draft_order ADD COLUMN kecamatan TEXT',
       );
     });
 

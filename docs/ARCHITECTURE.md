@@ -97,6 +97,7 @@
 |---|---|
 | Layanan & add-on | Terbawa dari Screen 7. Add-on opsional (checkbox, hanya `aktif = true`) |
 | Alamat | Wajib, 10–200 karakter |
+| Kecamatan | Wajib; dikirim terpisah sebagai `p_kecamatan` ke RPC `buat_order` |
 | Pin GPS | Wajib. Terisi dari GPS perangkat, dapat digeser dengan mengetuk peta (`flutter_map`). GPS ditolak/mati → dialog "Aktifkan lokasi" + tombol buka pengaturan; pin tetap bisa diatur manual lewat peta |
 | Radius | Jarak ke titik pusat > 10 km → pesan "Lokasi di luar jangkauan layanan (maks. 10 km dari Kampus Undiksha Singaraja)" dan tombol lanjut nonaktif |
 | Foto lokasi | Wajib 1 foto (kamera) |
@@ -515,7 +516,7 @@ harga_final    = estimasi_harga + biaya_jarak + biaya_tambahan (hanya bila diset
 
 | Tabel | Kolom | Catatan |
 |---|---|---|
-| `draft_order` | `user_id` TEXT **UNIQUE**, `service_id`, `alamat`, `lat` REAL, `lng` REAL, `jadwal` TEXT (ISO 8601), `catatan`, `faktor_satuan` REAL, `addon_ids` TEXT (JSON array), `foto_lokasi_path` TEXT, `updated_at` TEXT | Satu draft aktif per pengguna. Foto disimpan di folder dokumen aplikasi (`path_provider`). Dihapus setelah order terkirim atau draft dibuang |
+| `draft_order` | `user_id` TEXT **UNIQUE**, `service_id`, `alamat`, `kecamatan`, `lat` REAL, `lng` REAL, `jadwal` TEXT (ISO 8601), `catatan`, `faktor_satuan` REAL, `addon_ids` TEXT (JSON array), `foto_lokasi_path` TEXT, `updated_at` TEXT | Satu draft aktif per pengguna. Foto disimpan di folder dokumen aplikasi (`path_provider`). Dihapus setelah order terkirim atau draft dibuang |
 | `riwayat_cache` | `order_id` TEXT **PK**, `user_id`, `kode_order`, `layanan_nama`, `status`, `jadwal`, `harga_final` REAL, `created_at`, `payload_json` TEXT, `cached_at` TEXT | Ditimpa tiap sinkronisasi; hanya order milik `user_id` yang sedang login |
 
 ---

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../features/customer/order/customer_order_form_repository.dart';
+import '../../features/customer/order/customer_order_form_screen.dart';
+import '../../features/customer/order/order_form_device_services.dart';
 import '../../features/customer/home/customer_home_screen.dart';
 import '../../features/customer/home/customer_service_detail_screen.dart';
 import '../../features/customer/repository/customer_home_repository.dart';
@@ -7,6 +10,7 @@ import '../../features/customer/repository/customer_service_detail_repository.da
 import '../../models/profile.dart';
 import '../../models/service.dart';
 import '../config/supabase_client.dart';
+import '../local_db/draft_dao.dart';
 import '../theme/app_spacing.dart';
 
 class AppRoutes {
@@ -82,10 +86,29 @@ class AppRouter {
         dataSource: CustomerServiceDetailRepository(AppSupabase.client),
       );
     },
-    AppRoutes.orderForm: (_) => const AppRoutePlaceholder(
-      screenNumber: 8,
-      title: 'Form Order, Pin GPS, dan Foto',
-    ),
+    AppRoutes.orderForm: (context) {
+      final service = ModalRoute.of(context)?.settings.arguments;
+      if (service is! Service) {
+        return const AppRoutePlaceholder(
+          screenNumber: 8,
+          title: 'Form Order, Pin GPS, dan Foto',
+          description:
+              'Data layanan tidak tersedia. Kembali ke beranda dan pilih '
+              'layanan kembali.',
+        );
+      }
+
+      return CustomerOrderFormScreen(
+        service: service,
+        dataSource: CustomerOrderFormRepository(
+          AppSupabase.client,
+          DraftDao(),
+        ),
+        connectivitySource: ConnectivityPlusStatusSource(),
+        locationSource: GeolocatorCurrentLocationSource(),
+        photoSource: CameraOrderLocationPhotoSource(),
+      );
+    },
     AppRoutes.priceSummary: (_) => const AppRoutePlaceholder(
       screenNumber: 9,
       title: 'Ringkasan Estimasi Harga',

@@ -7,7 +7,9 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const _databaseName = 'cleango.db';
-  static const _databaseVersion = 1;
+  static const _databaseVersion = 2;
+  static const draftOrderKecamatanUpgradeSql =
+      'ALTER TABLE draft_order ADD COLUMN kecamatan TEXT';
 
   /// SQLite UNIQUE permits multiple NULL values, so NOT NULL enforces one
   /// draft per user.
@@ -16,6 +18,7 @@ class DatabaseHelper {
         user_id TEXT NOT NULL UNIQUE,
         service_id TEXT,
         alamat TEXT,
+        kecamatan TEXT,
         lat REAL,
         lng REAL,
         jadwal TEXT,
@@ -67,12 +70,23 @@ class DatabaseHelper {
       join(databaseDirectory, _databaseName),
       version: _databaseVersion,
       onCreate: _createSchema,
+      onUpgrade: _upgradeSchema,
     );
   }
 
   static Future<void> _createSchema(Database database, int version) async {
     await database.execute(draftOrderTableSql);
     await database.execute(historyCacheTableSql);
+  }
+
+  static Future<void> _upgradeSchema(
+    Database database,
+    int oldVersion,
+    int newVersion,
+  ) async {
+    if (oldVersion < 2) {
+      await database.execute(draftOrderKecamatanUpgradeSql);
+    }
   }
 
   Future<void> close() async {
