@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../features/customer/home/customer_home_screen.dart';
+import '../../features/customer/repository/customer_home_repository.dart';
 import '../../models/profile.dart';
+import '../config/supabase_client.dart';
 import '../theme/app_spacing.dart';
 
 class AppRoutes {
@@ -56,8 +59,9 @@ class AppRouter {
     ),
 
     // --- Pelanggan (Syaeful) ---
-    AppRoutes.customerHome: (_) =>
-        const AppRoutePlaceholder(screenNumber: 6, title: 'Home Pelanggan'),
+    AppRoutes.customerHome: (_) => CustomerHomeScreen(
+      dataSource: CustomerHomeRepository(AppSupabase.client),
+    ),
     AppRoutes.serviceDetail: (_) =>
         const AppRoutePlaceholder(screenNumber: 7, title: 'Detail Layanan'),
     AppRoutes.orderForm: (_) => const AppRoutePlaceholder(
