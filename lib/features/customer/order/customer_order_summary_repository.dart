@@ -1,26 +1,24 @@
 import 'dart:io';
-import 'dart:math';
 
-import 'package:path/path.dart' as path;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/local_db/draft_dao.dart';
+import '../../../core/utils/image_upload_file_type.dart';
 import '../../../core/utils/price_calculator.dart';
+import '../../../core/utils/uuid_generator.dart';
 import '../../../models/app_setting.dart';
 import '../../../models/order.dart';
 import '../../../models/service.dart';
 import 'customer_order_form_data.dart';
 import 'customer_order_summary_data.dart';
 
-class CustomerOrderSummaryRepository
-    implements CustomerOrderSummaryDataSource {
+class CustomerOrderSummaryRepository implements CustomerOrderSummaryDataSource {
   CustomerOrderSummaryRepository(this._client, this._draftDao);
 
   final SupabaseClient _client;
   final DraftDao _draftDao;
 
   static const _orderPhotosBucket = 'order-photos';
-  static const _maximumPhotoSizeBytes = 5 * 1024 * 1024;
 
   @override
   Future<CustomerOrderPriceSummary> loadPriceSummary(
@@ -56,12 +54,8 @@ class CustomerOrderSummaryRepository
     final pricing = PriceCalculator.calculate(
       service: service,
       addOns: submission.addons,
-      luasM2: service.satuan == ServiceUnit.perM2
-          ? factor
-          : null,
-      durasiJam: service.satuan == ServiceUnit.perJam
-          ? factor
-          : null,
+      luasM2: service.satuan == ServiceUnit.perM2 ? factor : null,
+      durasiJam: service.satuan == ServiceUnit.perJam ? factor : null,
       biayaJarakMaks: maximumDistanceCost,
     );
     final basePrice = service.tarifDasar * factor;
@@ -88,15 +82,18 @@ class CustomerOrderSummaryRepository
       );
     }
     final photoSizeBytes = await localPhoto.length();
-    if (photoSizeBytes > _maximumPhotoSizeBytes) {
+    if (photoSizeBytes > ImageUploadFileType.maximumSizeBytes) {
       throw StateError(
         'Ukuran foto melebihi batas 5 MB. Silakan ambil ulang foto lokasi.',
       );
     }
 
-    final photoType = _photoType(submission.fotoLokasiPath);
+    final photoType = ImageUploadFileType.fromPath(
+      submission.fotoLokasiPath,
+      label: 'foto lokasi',
+    );
     final uploadedPath =
-        '${user.id}/${_newUuid()}/lokasi.${photoType.extension}';
+        '${user.id}/${UuidGenerator.v4()}/lokasi.${photoType.extension}';
     await _client.storage
         .from(_orderPhotosBucket)
         .upload(
@@ -157,7 +154,9 @@ class CustomerOrderSummaryRepository
   User _requireSignedInUser() {
     final user = _client.auth.currentUser;
     if (user == null) {
-      throw StateError('Sesi pelanggan tidak ditemukan. Silakan masuk kembali.');
+      throw StateError(
+        'Sesi pelanggan tidak ditemukan. Silakan masuk kembali.',
+      );
     }
     return user;
   }
@@ -169,27 +168,5 @@ class CustomerOrderSummaryRepository
       );
     }
     return Order.fromJson(Map<String, dynamic>.from(response));
-  }
-
-  ({String extension, String contentType}) _photoType(String filePath) {
-    final extension = path.extension(filePath).toLowerCase();
-    return switch (extension) {
-      '.jpg' || '.jpeg' => (extension: 'jpg', contentType: 'image/jpeg'),
-      '.png' => (extension: 'png', contentType: 'image/png'),
-      '.webp' => (extension: 'webp', contentType: 'image/webp'),
-      _ => throw FormatException(
-        'Format foto lokasi tidak didukung: ${extension.isEmpty ? '(tanpa ekstensi)' : extension}.',
-      ),
-    };
-  }
-
-  String _newUuid() {
-    final bytes = List<int>.generate(16, (_) => Random.secure().nextInt(256));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    final hex = bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
-    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
-        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-'
-        '${hex.substring(20)}';
   }
 }

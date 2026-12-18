@@ -210,6 +210,7 @@ Aturan: **folder pertama wajib = `auth.uid()` pengunggah**. Maks. 5 MB (avatar 2
 | Home / Detail (6, 7) | `from('services').select().eq('aktif', true)`, `from('service_addons').select().eq('aktif', true)` |
 | Riwayat (13) | `from('orders').select('*, services(nama)').order('created_at', ascending: false)` lalu simpan ke cache SQLite |
 | Timeline (10) | `rpc('expire_stale_orders')` → `from('orders').select().eq('id', id)`; riwayat status dari `order_status_history`; mitra dari `mitra_public` (`eq('id', mitraId)`) |
+| Pembayaran (11) | `orders` dan pembayaran terbaru dari `payments` (`eq('order_id', id)`); rekening dari `mitra_public`; insert `payments` langsung dan upload bukti transfer ke `payment-proofs` |
 | Dashboard Mitra (14) | `rpc('expire_stale_orders')` → `from('orders_public').select()`; status verifikasi dari `profiles` + baris terbaru `mitra_documents` |
 | Detail Order Mitra (15) | `from('orders').select().eq('id', id)` (hanya setelah diambil), kontak dari `pelanggan_kontak` |
 | Pendapatan Mitra (18) | `from('orders').select().eq('mitra_id', uid).eq('status', 'selesai')`, rating dari `ratings` |

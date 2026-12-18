@@ -8,6 +8,9 @@ import '../../features/customer/order/customer_order_summary_screen.dart';
 import '../../features/customer/order/customer_order_timeline_repository.dart';
 import '../../features/customer/order/customer_order_timeline_screen.dart';
 import '../../features/customer/order/order_form_device_services.dart';
+import '../../features/customer/payment/customer_payment_proof_picker.dart';
+import '../../features/customer/payment/customer_payment_repository.dart';
+import '../../features/customer/payment/customer_payment_screen.dart';
 import '../../features/customer/home/customer_home_screen.dart';
 import '../../features/customer/home/customer_service_detail_screen.dart';
 import '../../features/customer/repository/customer_home_repository.dart';
@@ -149,10 +152,24 @@ class AppRouter {
         dataSource: CustomerOrderTimelineRepository(AppSupabase.client),
       );
     },
-    AppRoutes.payment: (_) => const AppRoutePlaceholder(
-      screenNumber: 11,
-      title: 'Pembayaran dan Bukti',
-    ),
+    AppRoutes.payment: (context) {
+      final order = ModalRoute.of(context)?.settings.arguments;
+      if (order is! Order) {
+        return const AppRoutePlaceholder(
+          screenNumber: 11,
+          title: 'Pembayaran dan Bukti',
+          description:
+              'Data pesanan tidak tersedia. Kembali ke timeline dan pilih '
+              'pesanan kembali.',
+        );
+      }
+
+      return CustomerPaymentScreen(
+        order: order,
+        dataSource: CustomerPaymentRepository(AppSupabase.client),
+        proofPicker: ImagePickerCustomerPaymentProofPicker(),
+      );
+    },
     AppRoutes.rating: (_) =>
         const AppRoutePlaceholder(screenNumber: 12, title: 'Rating dan Ulasan'),
     AppRoutes.customerHistory: (_) => const AppRoutePlaceholder(
