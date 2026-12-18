@@ -34,6 +34,7 @@ class AppRouter {
   const AppRouter._();
 
   static final Map<String, WidgetBuilder> routes = {
+    // --- Universal (Kara) ---
     AppRoutes.splash: (_) => const AppRoutePlaceholder(
       screenNumber: 1,
       title: 'Splash dan Cek Sesi',
@@ -48,6 +49,13 @@ class AppRouter {
     ),
     AppRoutes.forgotPassword: (_) =>
         const AppRoutePlaceholder(screenNumber: 5, title: 'Lupa Password'),
+
+    AppRoutes.profileSettings: (_) => const AppRoutePlaceholder(
+      screenNumber: 22,
+      title: 'Profil dan Pengaturan',
+    ),
+
+    // --- Pelanggan (Syaeful) ---
     AppRoutes.customerHome: (_) =>
         const AppRoutePlaceholder(screenNumber: 6, title: 'Home Pelanggan'),
     AppRoutes.serviceDetail: (_) =>
@@ -74,6 +82,8 @@ class AppRouter {
       screenNumber: 13,
       title: 'Riwayat Order Pelanggan',
     ),
+
+    // --- Mitra & Admin (Rona) ---
     AppRoutes.mitraDashboard: (_) => const AppRoutePlaceholder(
       screenNumber: 14,
       title: 'Dashboard Mitra',
@@ -104,10 +114,6 @@ class AppRouter {
     AppRoutes.adminMonitoring: (_) => const AppRoutePlaceholder(
       screenNumber: 21,
       title: 'Admin: Monitoring dan Komplain',
-    ),
-    AppRoutes.profileSettings: (_) => const AppRoutePlaceholder(
-      screenNumber: 22,
-      title: 'Profil dan Pengaturan',
     ),
   };
 
