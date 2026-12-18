@@ -2,10 +2,7 @@ abstract final class Env {
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
-  static void validateSupabaseConfig({
-    String? url,
-    String? anonKey,
-  }) {
+  static void validateSupabaseConfig({String? url, String? anonKey}) {
     final resolvedUrl = url ?? supabaseUrl;
     final resolvedAnonKey = anonKey ?? supabaseAnonKey;
 
