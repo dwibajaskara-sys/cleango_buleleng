@@ -63,17 +63,24 @@ abstract final class Validators {
     return null;
   }
 
-  static String? scheduledAt(DateTime? value, {DateTime? now}) {
+  /// Default values are fallbacks; callers must supply values from
+  /// `app_settings` (`jadwal_min_jam` and `jadwal_maks_hari`).
+  static String? scheduledAt(
+    DateTime? value, {
+    DateTime? now,
+    int minimumHours = 2,
+    int maximumDays = 7,
+  }) {
     if (value == null) {
       return 'Jadwal wajib diisi.';
     }
 
     final currentTime = now ?? DateTime.now();
-    if (value.isBefore(currentTime.add(const Duration(hours: 2)))) {
-      return 'Jadwal paling cepat 2 jam dari sekarang.';
+    if (value.isBefore(currentTime.add(Duration(hours: minimumHours)))) {
+      return 'Jadwal paling cepat $minimumHours jam dari sekarang.';
     }
-    if (value.isAfter(currentTime.add(const Duration(days: 7)))) {
-      return 'Jadwal paling lambat 7 hari dari sekarang.';
+    if (value.isAfter(currentTime.add(Duration(days: maximumDays)))) {
+      return 'Jadwal paling lambat $maximumDays hari dari sekarang.';
     }
     return null;
   }

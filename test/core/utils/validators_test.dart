@@ -26,7 +26,7 @@ void main() {
       );
     });
 
-    test('requires schedule between two hours and seven days from now', () {
+    test('uses fallback schedule limits when settings are not supplied', () {
       final now = DateTime(2026, 12, 18, 12);
 
       expect(
@@ -41,6 +41,47 @@ void main() {
         Validators.scheduledAt(
           now.add(const Duration(days: 7, minutes: 1)),
           now: now,
+        ),
+        isNotNull,
+      );
+    });
+
+    test('uses externally supplied schedule limits at both boundaries', () {
+      final now = DateTime(2026, 12, 18, 12);
+
+      expect(
+        Validators.scheduledAt(
+          now.add(const Duration(hours: 2, minutes: 59)),
+          now: now,
+          minimumHours: 3,
+          maximumDays: 5,
+        ),
+        isNotNull,
+      );
+      expect(
+        Validators.scheduledAt(
+          now.add(const Duration(hours: 3)),
+          now: now,
+          minimumHours: 3,
+          maximumDays: 5,
+        ),
+        isNull,
+      );
+      expect(
+        Validators.scheduledAt(
+          now.add(const Duration(days: 5)),
+          now: now,
+          minimumHours: 3,
+          maximumDays: 5,
+        ),
+        isNull,
+      );
+      expect(
+        Validators.scheduledAt(
+          now.add(const Duration(days: 5, minutes: 1)),
+          now: now,
+          minimumHours: 3,
+          maximumDays: 5,
         ),
         isNotNull,
       );
