@@ -50,6 +50,8 @@ enum PaymentMethod {
   cod,
   transfer;
 
+  /// Unknown values throw [FormatException]; the calling Repository must
+  /// catch it and expose an error state.
   static PaymentMethod fromJson(Object? value) => switch (value) {
     'cod' => PaymentMethod.cod,
     'transfer' => PaymentMethod.transfer,
@@ -67,6 +69,8 @@ enum PaymentStatus {
   lunas,
   ditolak;
 
+  /// Unknown values throw [FormatException]; the calling Repository must
+  /// catch it and expose an error state.
   static PaymentStatus fromJson(Object? value) => switch (value) {
     'menunggu_verifikasi' => PaymentStatus.menungguVerifikasi,
     'lunas' => PaymentStatus.lunas,

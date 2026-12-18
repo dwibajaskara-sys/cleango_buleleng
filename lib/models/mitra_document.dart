@@ -47,6 +47,8 @@ enum MitraDocumentStatus {
   approved,
   rejected;
 
+  /// Unknown values throw [FormatException]; the calling Repository must
+  /// catch it and expose an error state.
   static MitraDocumentStatus fromJson(Object? value) => switch (value) {
     'menunggu' => MitraDocumentStatus.menunggu,
     'approved' => MitraDocumentStatus.approved,

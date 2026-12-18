@@ -43,6 +43,8 @@ enum ServiceUnit {
   perM2,
   perJam;
 
+  /// Unknown values throw [FormatException]; the calling Repository must
+  /// catch it and expose an error state.
   static ServiceUnit fromJson(Object? value) => switch (value) {
     'per_order' => ServiceUnit.perOrder,
     'per_m2' => ServiceUnit.perM2,

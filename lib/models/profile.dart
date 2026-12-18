@@ -79,6 +79,8 @@ enum ProfileRole {
   mitra,
   admin;
 
+  /// Unknown values throw [FormatException]; the calling Repository must
+  /// catch it and expose an error state.
   static ProfileRole fromJson(Object? value) => switch (value) {
     'pelanggan' => ProfileRole.pelanggan,
     'mitra' => ProfileRole.mitra,

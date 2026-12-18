@@ -151,6 +151,8 @@ enum OrderStatus {
   kedaluwarsa,
   dispute;
 
+  /// Unknown values throw [FormatException]; the calling Repository must
+  /// catch it and expose an error state.
   static OrderStatus fromJson(Object? value) => switch (value) {
     'menunggu_mitra' => OrderStatus.menungguMitra,
     'diambil_mitra' => OrderStatus.diambilMitra,
@@ -183,6 +185,8 @@ enum FeeApproval {
   disetujui,
   ditolak;
 
+  /// Unknown values throw [FormatException]; the calling Repository must
+  /// catch it and expose an error state.
   static FeeApproval fromJson(Object? value) => switch (value) {
     'tidak_ada' => FeeApproval.tidakAda,
     'menunggu' => FeeApproval.menunggu,

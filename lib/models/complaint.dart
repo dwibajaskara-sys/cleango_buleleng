@@ -49,6 +49,8 @@ enum ComplaintStatus {
   diproses,
   selesai;
 
+  /// Unknown values throw [FormatException]; the calling Repository must
+  /// catch it and expose an error state.
   static ComplaintStatus fromJson(Object? value) => switch (value) {
     'open' => ComplaintStatus.open,
     'diproses' => ComplaintStatus.diproses,
@@ -70,6 +72,8 @@ enum ComplaintAction {
   koreksiHarga,
   dispute;
 
+  /// Unknown values throw [FormatException]; the calling Repository must
+  /// catch it and expose an error state.
   static ComplaintAction fromJson(Object? value) => switch (value) {
     'ditolak' => ComplaintAction.ditolak,
     'peringatan_mitra' => ComplaintAction.peringatanMitra,
