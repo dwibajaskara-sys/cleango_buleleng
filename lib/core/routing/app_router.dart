@@ -15,6 +15,8 @@ import '../../features/customer/rating/customer_rating_repository.dart';
 import '../../features/customer/rating/customer_rating_screen.dart';
 import '../../features/customer/home/customer_home_screen.dart';
 import '../../features/customer/home/customer_service_detail_screen.dart';
+import '../../features/customer/history/customer_order_history_repository.dart';
+import '../../features/customer/history/customer_order_history_screen.dart';
 import '../../features/customer/repository/customer_home_repository.dart';
 import '../../features/customer/repository/customer_service_detail_repository.dart';
 import '../../models/profile.dart';
@@ -22,6 +24,7 @@ import '../../models/order.dart';
 import '../../models/service.dart';
 import '../config/supabase_client.dart';
 import '../local_db/draft_dao.dart';
+import '../local_db/history_cache_dao.dart';
 import '../theme/app_spacing.dart';
 
 class AppRoutes {
@@ -189,10 +192,17 @@ class AppRouter {
         dataSource: CustomerRatingRepository(AppSupabase.client),
       );
     },
-    AppRoutes.customerHistory: (_) => const AppRoutePlaceholder(
-      screenNumber: 13,
-      title: 'Riwayat Order Pelanggan',
-    ),
+    AppRoutes.customerHistory: (_) {
+      final connectivity = ConnectivityPlusStatusSource();
+      return CustomerOrderHistoryScreen(
+        dataSource: CustomerOrderHistoryRepository(
+          AppSupabase.client,
+          HistoryCacheDao(),
+          currentConnectivityStatus: connectivity.currentStatus,
+          connectivityChanges: connectivity.statusChanges,
+        ),
+      );
+    },
 
     // --- Mitra & Admin (Rona) ---
     AppRoutes.mitraDashboard: (_) => const AppRoutePlaceholder(

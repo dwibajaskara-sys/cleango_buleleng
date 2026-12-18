@@ -93,7 +93,7 @@
 | T15 | Screen 10 Timeline + rating mitra + dialog persetujuan biaya + dialog komplain (sejak `diambil_mitra`) + batal | Must | T14, T19 | CP4 | DOING |
 | T16 | Screen 11 Pembayaran COD/Transfer + upload bukti | Must | T15 | CP4 | DOING |
 | T17 | Screen 12 Rating & Ulasan | Should | T15 | CP4 | DOING |
-| T18 | Screen 13 Riwayat + `history_cache_dao` + banner offline | Must | T04 | CP3 | TODO |
+| T18 | Screen 13 Riwayat + `history_cache_dao` + banner offline | Must | T04 | CP3 | DOING |
 
 ### 3.4 Sisi Mitra & Admin (Rona)
 
