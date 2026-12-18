@@ -90,7 +90,7 @@
 | T12 | Screen 7 Detail Layanan | Must | T11 | CP2 | DOING |
 | T13 | Screen 8 Form Order + GPS + foto + `draft_dao` (SQLite) + validasi sesuai ARCH §3.1 (radius, jadwal ≥ 2 jam, luas/durasi) | Must | T03b (`buat_order`), T04 | CP3 | DOING |
 | T14 | Screen 9 Ringkasan Estimasi (harga pokok + add-on, batas maks. biaya jarak, total maksimal) + konfirmasi order | Must | T13 | CP3 | DOING |
-| T15 | Screen 10 Timeline + rating mitra + dialog persetujuan biaya + dialog komplain (sejak `diambil_mitra`) + batal | Must | T14, T19 | CP4 | TODO |
+| T15 | Screen 10 Timeline + rating mitra + dialog persetujuan biaya + dialog komplain (sejak `diambil_mitra`) + batal | Must | T14, T19 | CP4 | DOING |
 | T16 | Screen 11 Pembayaran COD/Transfer + upload bukti | Must | T15 | CP4 | TODO |
 | T17 | Screen 12 Rating & Ulasan | Should | T15 | CP4 | TODO |
 | T18 | Screen 13 Riwayat + `history_cache_dao` + banner offline | Must | T04 | CP3 | TODO |

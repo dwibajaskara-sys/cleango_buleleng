@@ -5,12 +5,15 @@ import '../../features/customer/order/customer_order_form_repository.dart';
 import '../../features/customer/order/customer_order_form_screen.dart';
 import '../../features/customer/order/customer_order_summary_repository.dart';
 import '../../features/customer/order/customer_order_summary_screen.dart';
+import '../../features/customer/order/customer_order_timeline_repository.dart';
+import '../../features/customer/order/customer_order_timeline_screen.dart';
 import '../../features/customer/order/order_form_device_services.dart';
 import '../../features/customer/home/customer_home_screen.dart';
 import '../../features/customer/home/customer_service_detail_screen.dart';
 import '../../features/customer/repository/customer_home_repository.dart';
 import '../../features/customer/repository/customer_service_detail_repository.dart';
 import '../../models/profile.dart';
+import '../../models/order.dart';
 import '../../models/service.dart';
 import '../config/supabase_client.dart';
 import '../local_db/draft_dao.dart';
@@ -129,10 +132,23 @@ class AppRouter {
         ),
       );
     },
-    AppRoutes.orderTimeline: (_) => const AppRoutePlaceholder(
-      screenNumber: 10,
-      title: 'Timeline Status Order',
-    ),
+    AppRoutes.orderTimeline: (context) {
+      final order = ModalRoute.of(context)?.settings.arguments;
+      if (order is! Order) {
+        return const AppRoutePlaceholder(
+          screenNumber: 10,
+          title: 'Timeline Status Order',
+          description:
+              'Data pesanan tidak tersedia. Kembali ke beranda dan pilih '
+              'pesanan kembali.',
+        );
+      }
+
+      return CustomerOrderTimelineScreen(
+        order: order,
+        dataSource: CustomerOrderTimelineRepository(AppSupabase.client),
+      );
+    },
     AppRoutes.payment: (_) => const AppRoutePlaceholder(
       screenNumber: 11,
       title: 'Pembayaran dan Bukti',
