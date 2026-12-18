@@ -47,10 +47,15 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Environment variables
+# Rahasia & kunci
 .env
-*.env
-.env*
+*.keystore
+key.properties
+google-services.json
+
+# Build
+build/
+.dart_tool/
 
 # Local Flutter compile-time configuration
 dart_defines.json

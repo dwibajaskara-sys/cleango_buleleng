@@ -1,7 +1,7 @@
 # AGENTS.md — Aturan Kerja Agen AI
 ## CleanGo Buleleng — Aplikasi Pemesanan Cleaning Service On-Demand Terverifikasi
 
-> Versi 1.1 — 17 Desember 2026 (sinkron dengan PRD v1.3 dan ARCHITECTURE v1.3)
+> Versi 1.2 — 17 Desember 2026 (sinkron dengan PRD v1.3, ARCHITECTURE v1.3, TASKS v1.1, RENCANA_KERJA v1.1)
 
 > Dokumen ini adalah kontrak kerja antara seluruh anggota kelompok dan agen AI
 > yang digunakan. Semua anggota WAJIB membaca dan mematuhi aturan ini sebelum
@@ -80,7 +80,7 @@ sebelum menulis kode. Bila menemukan bentrok atau kebutuhan yang belum jelas, ag
 - **One-shot prompt**: meminta AI membuat satu modul/fitur utuh sekaligus tanpa dipahami.
 - Meng-commit kode yang pemiliknya tidak bisa menjelaskan.
 - Memasukkan secret (URL project, anon key, token, password, isi `.env`) ke prompt, kode, atau ai-log.
-- Mengubah file di luar tanggung jawab sendiri (lihat `TASKS.md`), terutama `models/`, `core/`, `supabase/`, `pubspec.yaml`.
+- Mengubah file di luar tanggung jawab sendiri (lihat `TASKS.md` §5), terutama `models/`, `core/`, `supabase/`, `pubspec.yaml`.
 - Mengubah skema database, RLS, atau aturan bisnis tanpa persetujuan Ketua dan pembaruan dokumen.
 
 **Wajib:**
@@ -133,14 +133,93 @@ milik anggota yang bekerja. **Append, jangan hapus atau menimpa catatan lama.**
 
 ## 6. Aturan Git & Kolaborasi
 
-- Branch: `feat/<modul>-<nama>` atau `fix/<modul>-<nama>` (mis. `feat/customer-form-order`).
-- Commit: `feat(T13): form order + validasi jadwal` — selalu mencantumkan ID task.
-- **Dilarang** push langsung ke `main` dan dilarang `force push`.
+Prinsip utama: **satu file = satu pemilik** (`TASKS.md` §5). Konflik dicegah lewat pembagian
+folder, bukan diselesaikan belakangan. Setiap orang hanya mengubah dan meng-commit
+file miliknya sendiri.
+
+### 6.1 Branch
+
+- Format: `feat/<modul>-<nama>` atau `fix/<modul>-<nama>` (mis. `feat/customer-form-order`).
+- Selalu dibuat dari `main` terbaru. Satu branch = satu task/screen.
+- Branch `feat/core-foundation` (titik kontrak **K1**, Kamis 10.30) berisi tema, widget, model, route, dan placeholder.
+  Semua anggota **menggabungkannya** ke branch kerja masing-masing (`git merge`) agar bisa menjalankan aplikasi dan menguji screen sendiri.
+- **Dilarang** push langsung ke `main` dan dilarang `force push` (termasuk `--force-with-lease` pada branch bersama).
+  Perbaikan darurat langsung ke `main` hanya dengan izin Ketua.
+
+### 6.2 Commit
+
+**Format pesan:** `<tipe>(<ID task>): <ringkasan singkat>`, selalu mencantumkan ID task.
+
+| Tipe | Dipakai untuk | Contoh |
+|---|---|---|
+| `feat` | fitur/screen baru | `feat(T13): form order + validasi jadwal` |
+| `fix` | perbaikan bug | `fix(T22): pesan saat order sudah diambil mitra lain` |
+| `refactor` | merapikan tanpa mengubah perilaku | `refactor(T18): pisah cache dao` |
+| `test` | uji | `test(T13): kasus jadwal kurang dari 2 jam` |
+| `docs` | dokumen, status task, ai-log | `docs(T13): status REVIEW + ai-log` |
+| `chore` | konfigurasi, dependensi | `chore(T01): izin kamera & lokasi` |
+
+**Aturan commit:**
+1. **Commit hanya file milik sendiri.** Tambahkan file secara eksplisit:
+   ```bash
+   git add lib/features/customer/order/ lib/core/local_db/draft_dao.dart
+   ```
+   **Dilarang** `git add .`, `git add -A`, dan `git commit -a`, karena ikut membawa perubahan yang tidak disengaja
+   (file orang lain, `main.dart`, konfigurasi lokal).
+2. **Cek sebelum commit:** `git status` lalu `git diff --staged`. Pastikan hanya file yang dimaksud, dan **tidak ada secret** (§7).
+3. **Commit kecil dan sering** (satu perubahan logis per commit), jangan menumpuk seharian lalu satu commit besar.
+4. **`main.dart` tidak diubah** oleh anggota (milik Ketua). Route dan Provider disambungkan lewat §6.3, bukan dengan mengubah `main.dart`.
+5. **Perubahan sementara untuk uji lokal** (mis. memaksa membuka screen tertentu, data tiruan) **tidak boleh ikut ter-commit**.
+   Simpan dengan `git stash`, atau kembalikan sebelum `git add`. Jangan membiarkannya menggantung di working tree.
+6. **Status task dan ai-log** (`TASKS.md`, `docs/ai-log/<NIM>.md`) di-commit **terpisah** dari kode, dengan tipe `docs`.
+
+### 6.3 File Bersama (Satu-satunya Titik yang Diedit Banyak Orang)
+
+| File | Pemilik | Yang boleh dilakukan anggota lain | Di mana |
+|---|---|---|---|
+| `lib/core/router/app_router.dart` | Ketua | Mengganti placeholder dengan screen milik sendiri. **Satu baris route** per fitur | Di dalam PR fitur itu |
+| `lib/app.dart` | Ketua | Menambah **satu Provider** di `MultiProvider` untuk fitur sendiri | Di dalam PR fitur itu |
+| `docs/TASKS.md` | Ketua | Mengubah **hanya baris task sendiri** (kolom Status/PIC). Jangan memformat ulang tabel | Commit `docs` terpisah |
+| `lib/main.dart`, `lib/models/`, `lib/core/` lainnya, `pubspec.yaml`, `android/`, `supabase/` | Ketua | **Tidak boleh diubah.** Minta lewat Ketua | — |
+
+**Cara menekan konflik di file bersama:**
+- Ketua menyiapkan blok bertanda per anggota di `app_router.dart` dan `app.dart` saat K1
+  (mis. `// --- Pelanggan (Syaeful) ---`, `// --- Mitra & Admin (Rona) ---`). Tiap anggota hanya menyentuh blok sendiri.
+- Jangan mengurutkan ulang, memformat ulang, atau merapikan isi file bersama.
+- Pengecualian sementara untuk task limpahan: lihat `TASKS.md` §6.
+
+### 6.4 Pull Request dan Merge
+
 - **Satu PR = satu fitur/screen.** Pembuat PR wajib menjelaskan satu fungsi dari PR-nya.
-- Ketua me-review dan merge. Merge dilakukan pada **checkpoint tetap** (jadwal di `docs/RENCANA_KERJA.md`), bukan kapan saja, agar review tidak jadi bottleneck.
-- Sebelum membuat PR: `git pull origin main`, selesaikan konflik, jalankan `flutter analyze`, lalu uji di HP.
-- File inti bersama (`lib/models/`, `lib/core/`, `supabase/`, `pubspec.yaml`, `android/`) hanya diubah lewat PIC-nya (lihat `TASKS.md`). Anggota lain meminta perubahan lewat Ketua. **Pengecualian:** menambah satu baris route di `app_router.dart` dan satu Provider di `app.dart` untuk fitur milik sendiri, di dalam PR fitur itu.
-- Setiap task selesai → update status di `docs/TASKS.md` + entri ai-log + commit.
+- Sebelum membuka PR:
+  1. `git pull origin main` (atau `git merge origin/main`) ke branch kerja,
+  2. selesaikan konflik sendiri (§6.5),
+  3. jalankan `flutter analyze` sampai bersih,
+  4. uji di HP fisik, termasuk 1 kasus negatif.
+- Ketua me-review dan merge **hanya pada checkpoint tetap** (jadwal di `docs/RENCANA_KERJA.md`), bukan kapan saja, agar review tidak jadi bottleneck.
+- Merge di luar checkpoint hanya untuk perbaikan darurat atas izin Ketua.
+- **Rutin sinkron:** `git pull origin main` setiap selesai satu task dan pagi hari sebelum mulai kerja, jangan menunggu menjelang PR.
+
+### 6.5 Penyelesaian Konflik
+
+Pembuat PR yang menanggung dan menyelesaikan konflik di branch-nya, bukan Ketua.
+
+1. Jalankan `git pull origin main`. Buka file yang bertanda konflik.
+2. Untuk `app_router.dart` dan `app.dart`, konflik hampir selalu berupa dua baris yang sama-sama ditambahkan.
+   **Pertahankan kedua baris**, hapus penanda `<<<<<<<`, `=======`, `>>>>>>>`.
+3. Untuk `TASKS.md`, pertahankan perubahan baris milik orang lain dan baris milik sendiri.
+4. Jangan menimpa file dengan versi sendiri secara penuh (`--ours` / `--theirs` pada seluruh file) tanpa memeriksa isinya.
+5. Jalankan `flutter analyze` dan jalankan aplikasi. Baru commit hasil penggabungan: `chore(Txx): merge main`.
+6. Bila ragu atau konflik menyentuh file milik orang lain, **hentikan dan tanyakan** ke pemilik file atau Ketua.
+
+### 6.6 Task Limpahan
+
+Bila task dilimpahkan ke Ketua (`TASKS.md` §6): ubah kolom PIC (`Rona → Kara`), pemilik asal **berhenti menyentuh** folder task itu,
+dan ai-log ditulis di file milik pelaksana. Hal ini mencegah dua orang mengedit file yang sama.
+
+### 6.7 Penutup Task
+
+Setiap task selesai → update status di `docs/TASKS.md` (baris sendiri) + entri ai-log + commit `docs`.
 
 ---
 
@@ -150,7 +229,8 @@ milik anggota yang bekerja. **Append, jangan hapus atau menimpa catatan lama.**
 - `service_role` key **tidak boleh** ada di aplikasi, repo, maupun chat dengan AI.
 - `.gitignore` wajib memuat: `.env`, `*.keystore`, `key.properties`, `google-services.json`, `build/`, `.dart_tool/`.
 - Semua tabel wajib RLS aktif; storage dokumen/foto bersifat private dengan signed URL.
-- Sebelum setiap push: pastikan tidak ada secret di `git diff`.
+- Sebelum setiap commit dan push: pastikan tidak ada secret di `git diff --staged`.
+- Bila secret terlanjur ter-commit, **segera beri tahu Ketua** agar kunci diganti. Menghapus commit saja tidak cukup karena riwayatnya tetap ada.
 
 ---
 
@@ -171,12 +251,16 @@ menambah paket, mengubah file inti milik PIC lain, menyentuh secret, atau melaku
 sesuatu yang tidak ada di PRD (fitur di luar ruang lingkup, yaitu seluruh daftar `PRD.md` §4.2, antara lain FCM, chat, payment gateway,
 antrean upload offline, logo watermark, dark mode).
 
+Agen AI **dilarang** menjalankan `git add .`, `git add -A`, `git commit -a`, `git push --force`, atau push ke `main`.
+Agen hanya menyarankan perintah Git; mahasiswa yang menjalankannya setelah memeriksa `git status` dan `git diff --staged`.
+
 ---
 
 ## 10. Komunikasi Tim
 
 - Standup singkat (maks. 10 menit) sebelum mulai kerja dan pada tiap checkpoint: apa selesai, apa lanjut, apa terblokir.
 - Hambatan yang menahan anggota lain wajib dikabarkan **segera**, tidak menunggu checkpoint.
+- Bila akan mengubah file yang sama dengan anggota lain (kasus langka), **kabari dulu** di grup agar tidak bersamaan.
 - Keputusan teknis baru dicatat di `ARCHITECTURE.md`/`PRD.md` (bagian Riwayat Perubahan) dan di-commit. Jangan diam-diam berbeda antar anggota.
 
 ---
@@ -186,3 +270,12 @@ antrean upload offline, logo watermark, dark mode).
 **Semua warna, spacing, tipografi, radius, dan komponen reusable WAJIB mengikuti
 `docs/DESIGN_SYSTEM.md`.** Dilarang hardcode nilai hex/spacing di widget; gunakan
 token dari `lib/core/theme/` dan widget di `lib/core/widgets/`.
+
+---
+
+## 12. Riwayat Perubahan
+
+| Versi | Tanggal | Perubahan | Oleh |
+|---|---|---|---|
+| 1.1 | 17 Des 2026 | Sinkron PRD v1.3 dan ARCHITECTURE v1.3 | Tim |
+| 1.2 | 17 Des 2026 | §6 diperinci: format dan tipe commit, `git add` eksplisit (larangan `git add .`/`-A`/`-a`), `main.dart` tidak diubah, perubahan lokal sementara tidak di-commit, tabel file bersama, blok bertanda per anggota di `app_router.dart` dan `app.dart`, prosedur penyelesaian konflik, aturan task limpahan; §7 penanganan secret yang terlanjur ter-commit; §9 larangan perintah Git berisiko bagi agen; §10 kabar bila menyentuh file yang sama | Tim |
