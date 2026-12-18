@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../features/customer/order/customer_order_form_data.dart';
 import '../../features/customer/order/customer_order_form_repository.dart';
 import '../../features/customer/order/customer_order_form_screen.dart';
+import '../../features/customer/order/customer_order_summary_repository.dart';
+import '../../features/customer/order/customer_order_summary_screen.dart';
 import '../../features/customer/order/order_form_device_services.dart';
 import '../../features/customer/home/customer_home_screen.dart';
 import '../../features/customer/home/customer_service_detail_screen.dart';
@@ -100,19 +103,32 @@ class AppRouter {
 
       return CustomerOrderFormScreen(
         service: service,
-        dataSource: CustomerOrderFormRepository(
-          AppSupabase.client,
-          DraftDao(),
-        ),
+        dataSource: CustomerOrderFormRepository(AppSupabase.client, DraftDao()),
         connectivitySource: ConnectivityPlusStatusSource(),
         locationSource: GeolocatorCurrentLocationSource(),
         photoSource: CameraOrderLocationPhotoSource(),
       );
     },
-    AppRoutes.priceSummary: (_) => const AppRoutePlaceholder(
-      screenNumber: 9,
-      title: 'Ringkasan Estimasi Harga',
-    ),
+    AppRoutes.priceSummary: (context) {
+      final submission = ModalRoute.of(context)?.settings.arguments;
+      if (submission is! OrderFormSubmission) {
+        return const AppRoutePlaceholder(
+          screenNumber: 9,
+          title: 'Ringkasan Estimasi Harga',
+          description:
+              'Data pesanan tidak tersedia. Kembali ke form dan lengkapi '
+              'pesanan terlebih dahulu.',
+        );
+      }
+
+      return CustomerOrderSummaryScreen(
+        submission: submission,
+        dataSource: CustomerOrderSummaryRepository(
+          AppSupabase.client,
+          DraftDao(),
+        ),
+      );
+    },
     AppRoutes.orderTimeline: (_) => const AppRoutePlaceholder(
       screenNumber: 10,
       title: 'Timeline Status Order',

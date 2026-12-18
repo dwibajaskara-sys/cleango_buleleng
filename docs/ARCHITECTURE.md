@@ -496,7 +496,7 @@ harga_final    = estimasi_harga + biaya_jarak + biaya_tambahan (hanya bila diset
 | Bucket | Isi | Akses |
 |---|---|---|
 | `mitra-docs` | KTP, foto diri mitra | private, signed URL, hanya Admin & pemilik |
-| `order-photos` | foto lokasi, sebelum, sesudah | private, signed URL, akses sesuai order |
+| `order-photos` | foto lokasi, sebelum, sesudah | private, signed URL, akses sesuai order; pengunggah dapat menghapus unggahan miliknya |
 | `payment-proofs` | bukti transfer | private, signed URL |
 | `avatars` | foto profil | public read |
 

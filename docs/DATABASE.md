@@ -195,7 +195,7 @@ Pembayaran ditolak boleh diinsert ulang; hanya satu pembayaran `menunggu_verifik
 | Bucket | Path | Akses |
 |---|---|---|
 | `mitra-docs` (private) | `<uid>/ktp.jpg`, `<uid>/diri.jpg` | pemilik, Admin |
-| `order-photos` (private) | `<uid>/<uuid-bebas>/lokasi.jpg`; mitra: `<uid_mitra>/<order_id>/sebelum.jpg`, `sesudah.jpg` | pengunggah, pelanggan & mitra order tsb, Admin |
+| `order-photos` (private) | `<uid>/<uuid-bebas>/lokasi.jpg`; mitra: `<uid_mitra>/<order_id>/sebelum.jpg`, `sesudah.jpg` | pengunggah, pelanggan & mitra order tsb, Admin; pengunggah dapat menghapus unggahan miliknya |
 | `payment-proofs` (private) | `<uid>/<order_id>/bukti.jpg` | pengunggah, mitra order tsb, Admin |
 | `avatars` (public) | `<uid>/avatar.jpg` | baca publik, tulis pemilik |
 
