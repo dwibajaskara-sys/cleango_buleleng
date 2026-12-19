@@ -237,6 +237,17 @@ class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
     }
     return Column(
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
+          child: _AdminVerifyWelcomeCard(
+            waitingCount: provider.countFor(AdminVerifyFilter.menunggu),
+          ),
+        ),
         _buildFilterTabs(provider),
         const Divider(height: 1),
         Expanded(
@@ -384,27 +395,46 @@ class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Container(
+                    width: AppSpacing.minTouchTarget,
+                    height: AppSpacing.minTouchTarget,
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: const Icon(
+                      Icons.person_outline,
+                      color: AppColors.primaryAction,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.md),
                   Expanded(
-                    child: Text(
-                      mitra?.nama ?? 'Data mitra tidak tersedia',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          mitra?.nama ?? 'Data mitra tidak tersedia',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          'Diajukan ${Formatters.dateTime(doc.createdAt)}',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppColors.textSecondary),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   _docStatusBadge(doc.status),
                 ],
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Diajukan ${Formatters.dateTime(doc.createdAt)}',
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: AppColors.textSecondary),
-              ),
+              const SizedBox(height: AppSpacing.md),
               if (mitra != null) ...[
-                const SizedBox(height: AppSpacing.xs),
                 Text(
                   mitra.areaLayanan == null || mitra.areaLayanan!.isEmpty
                       ? 'Area layanan belum diisi'
@@ -523,6 +553,111 @@ class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
       isScrollControlled: true,
       useSafeArea: true,
       builder: (sheetContext) => _DetailSheet(item: item, provider: provider),
+    );
+  }
+}
+
+class _AdminVerifyWelcomeCard extends StatelessWidget {
+  const _AdminVerifyWelcomeCard({required this.waitingCount});
+
+  final int waitingCount;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.primaryAction,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: AppSpacing.minTouchTarget,
+                height: AppSpacing.minTouchTarget,
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: const Icon(
+                  Icons.verified_user_outlined,
+                  color: AppColors.primaryAction,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  'PANEL ADMIN',
+                  style: textTheme.labelLarge?.copyWith(
+                    color: AppColors.background,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            'Kelola pengajuan mitra',
+            style: textTheme.headlineSmall?.copyWith(
+              color: AppColors.background,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Tinjau dokumen dengan cermat untuk menjaga layanan tetap tepercaya.',
+            style: textTheme.bodyMedium?.copyWith(color: AppColors.background),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            children: [
+              Container(
+                width: AppSpacing.minTouchTarget,
+                height: AppSpacing.minTouchTarget,
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: const Icon(
+                  Icons.hourglass_top_rounded,
+                  color: AppColors.primaryAction,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  'Menunggu ditinjau',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: AppColors.background,
+                  ),
+                ),
+              ),
+              Container(
+                constraints: const BoxConstraints(
+                  minWidth: AppSpacing.minTouchTarget,
+                  minHeight: AppSpacing.minTouchTarget,
+                ),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+                child: Text(
+                  '$waitingCount',
+                  style: textTheme.titleMedium?.copyWith(
+                    color: AppColors.primaryAction,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
