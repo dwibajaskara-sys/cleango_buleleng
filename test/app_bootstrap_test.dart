@@ -14,9 +14,11 @@ void main() {
     );
 
     await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
 
     expect(initialized, isFalse);
-    expect(find.text('Screen 1'), findsOneWidget);
+    expect(find.text('CleanGo Buleleng'), findsOneWidget);
+    expect(find.text('Coba Lagi'), findsOneWidget);
     expect(find.textContaining('Supabase belum dikonfigurasi'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -32,9 +34,11 @@ void main() {
     );
 
     await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
 
     expect(initialized, isTrue);
-    expect(find.text('Screen 1'), findsOneWidget);
+    expect(find.text('CleanGo Buleleng'), findsOneWidget);
+    expect(find.text('Coba Lagi'), findsOneWidget);
     expect(find.textContaining('Supabase belum dikonfigurasi'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -51,8 +55,10 @@ void main() {
     );
 
     await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
 
-    expect(find.text('Screen 1'), findsOneWidget);
+    expect(find.text('CleanGo Buleleng'), findsOneWidget);
+    expect(find.text('Coba Lagi'), findsOneWidget);
     expect(find.textContaining('Supabase belum dikonfigurasi'), findsOneWidget);
     expect(find.textContaining('initialization failed'), findsNothing);
     expect(tester.takeException(), isNull);

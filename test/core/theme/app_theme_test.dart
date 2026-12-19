@@ -33,7 +33,7 @@ void main() {
 
       await tester.pumpWidget(const CleanGoApp());
 
-      final appContext = tester.element(find.text('Screen 1'));
+      final appContext = tester.element(find.text('CleanGo Buleleng'));
       expect(Theme.of(appContext).brightness, Brightness.light);
     });
   });

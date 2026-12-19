@@ -19,6 +19,7 @@ import '../../features/customer/history/customer_order_history_repository.dart';
 import '../../features/customer/history/customer_order_history_screen.dart';
 import '../../features/customer/repository/customer_home_repository.dart';
 import '../../features/customer/repository/customer_service_detail_repository.dart';
+import '../../features/auth/screen/splash_screen.dart';
 import '../../models/profile.dart';
 import '../../models/order.dart';
 import '../../models/service.dart';
@@ -59,10 +60,7 @@ class AppRouter {
 
   static final Map<String, WidgetBuilder> routes = {
     // --- Universal (Kara) ---
-    AppRoutes.splash: (_) => const AppRoutePlaceholder(
-      screenNumber: 1,
-      title: 'Splash dan Cek Sesi',
-    ),
+    AppRoutes.splash: (_) => const SplashScreen(),
     AppRoutes.login: (_) =>
         const AppRoutePlaceholder(screenNumber: 2, title: 'Login'),
     AppRoutes.registerCustomer: (_) =>

@@ -1,0 +1,138 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'package:cleango_buleleng/core/routing/app_router.dart';
+import 'package:cleango_buleleng/features/auth/provider/auth_provider.dart';
+import 'package:cleango_buleleng/features/auth/repository/auth_repository.dart';
+import 'package:cleango_buleleng/features/auth/screen/splash_screen.dart';
+import 'package:cleango_buleleng/models/profile.dart';
+
+class _FakeAuthDataSource implements AuthDataSource {
+  _FakeAuthDataSource({this.session, this.profile, this.failure});
+
+  final Session? session;
+  final Profile? profile;
+  final Object? failure;
+  String? requestedUid;
+
+  @override
+  Future<Session?> getCurrentSession() async {
+    if (failure case final exception?) {
+      throw exception;
+    }
+    return session;
+  }
+
+  @override
+  Future<Profile?> getProfile(String uid) async {
+    requestedUid = uid;
+    if (failure case final exception?) {
+      throw exception;
+    }
+    return profile;
+  }
+}
+
+Session _session() => Session(
+  accessToken: 'invalid-test-token',
+  tokenType: 'bearer',
+  user: const User(
+    id: 'user-id',
+    appMetadata: {},
+    userMetadata: null,
+    aud: 'authenticated',
+    createdAt: '',
+  ),
+);
+
+Profile _profile(ProfileRole role) => Profile(
+  id: 'user-id',
+  role: role,
+  nama: 'Pengguna',
+  isVerified: true,
+  isOnline: false,
+  isSuspended: false,
+  ratingRata: 0,
+  createdAt: DateTime.utc(2026),
+);
+
+Widget _app(AuthProvider provider) =>
+    ChangeNotifierProvider<AuthProvider>.value(
+      value: provider,
+      child: MaterialApp(
+        initialRoute: AppRoutes.splash,
+        routes: {
+          AppRoutes.splash: (_) => const SplashScreen(),
+          AppRoutes.login: (_) => const Scaffold(body: Text('Tujuan Login')),
+          AppRoutes.customerHome: (_) =>
+              const Scaffold(body: Text('Beranda Pelanggan')),
+          AppRoutes.mitraDashboard: (_) =>
+              const Scaffold(body: Text('Dashboard Mitra')),
+          AppRoutes.adminVerifyMitra: (_) =>
+              const Scaffold(body: Text('Verifikasi Mitra')),
+        },
+      ),
+    );
+
+void main() {
+  testWidgets('tanpa sesi diarahkan ke Login', (tester) async {
+    final source = _FakeAuthDataSource();
+
+    await tester.pumpWidget(_app(AuthProvider(source)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tujuan Login'), findsOneWidget);
+    expect(source.requestedUid, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('profil hilang dari sesi invalid diarahkan ke Login', (
+    tester,
+  ) async {
+    final source = _FakeAuthDataSource(session: _session());
+
+    await tester.pumpWidget(_app(AuthProvider(source)));
+    await tester.pumpAndSettle();
+
+    expect(source.requestedUid, 'user-id');
+    expect(find.text('Tujuan Login'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('profil terautentikasi diarahkan sesuai role', (tester) async {
+    final provider = AuthProvider(
+      _FakeAuthDataSource(
+        session: _session(),
+        profile: _profile(ProfileRole.pelanggan),
+      ),
+    );
+
+    await tester.pumpWidget(_app(provider));
+    await tester.pumpAndSettle();
+
+    expect(provider.isAuthenticated, isTrue);
+    expect(find.text('Beranda Pelanggan'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('kegagalan cek sesi menampilkan error dan tombol coba lagi', (
+    tester,
+  ) async {
+    final source = _FakeAuthDataSource(failure: StateError('offline'));
+
+    await tester.pumpWidget(_app(AuthProvider(source)));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Tidak dapat memeriksa sesi. Periksa koneksi internet, lalu coba lagi.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Coba Lagi'), findsOneWidget);
+    expect(find.text('Tujuan Login'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+}
