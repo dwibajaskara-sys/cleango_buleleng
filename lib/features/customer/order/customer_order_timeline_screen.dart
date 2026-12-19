@@ -1,6 +1,5 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -16,16 +15,12 @@ import '../../../models/mitra_public.dart';
 import '../../../models/order.dart';
 import '../../../models/order_status_history.dart';
 import 'customer_order_timeline_data.dart';
+import '../provider/customer_order_timeline_provider.dart';
 
 class CustomerOrderTimelineScreen extends StatefulWidget {
-  const CustomerOrderTimelineScreen({
-    super.key,
-    required this.order,
-    required this.dataSource,
-  });
+  const CustomerOrderTimelineScreen({super.key, required this.order});
 
   final Order order;
-  final CustomerOrderTimelineDataSource dataSource;
 
   @override
   State<CustomerOrderTimelineScreen> createState() =>
@@ -34,23 +29,14 @@ class CustomerOrderTimelineScreen extends StatefulWidget {
 
 class _CustomerOrderTimelineScreenState
     extends State<CustomerOrderTimelineScreen> {
-  static const _pollingInterval = Duration(seconds: 30);
-
-  CustomerOrderTimelineData? _timeline;
-  Timer? _pollTimer;
-  Object? _loadError;
-  bool _isLoading = true;
-  bool _isFetching = false;
-  bool _isActing = false;
+  late CustomerOrderTimelineProvider _provider;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadTimeline());
-    _pollTimer = Timer.periodic(_pollingInterval, (_) {
-      if (!_isFetching && !_isActing) {
-        unawaited(_loadTimeline());
-      }
+    _provider = context.read<CustomerOrderTimelineProvider>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _provider.start(widget.order.id);
     });
   }
 
@@ -58,59 +44,20 @@ class _CustomerOrderTimelineScreenState
   void didUpdateWidget(covariant CustomerOrderTimelineScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.order.id != widget.order.id) {
-      _timeline = null;
-      _isLoading = true;
-      unawaited(_loadTimeline());
+      _provider.start(widget.order.id);
     }
   }
 
   @override
   void dispose() {
-    _pollTimer?.cancel();
+    _provider.stopPolling();
     super.dispose();
-  }
-
-  Future<void> _loadTimeline() async {
-    if (_isFetching || _isActing) {
-      return;
-    }
-    _isFetching = true;
-    if (mounted) {
-      setState(() {
-        _isLoading = _timeline == null;
-        _loadError = null;
-      });
-    }
-
-    try {
-      final timeline = await widget.dataSource.loadTimeline(widget.order.id);
-      if (mounted) {
-        setState(() {
-          _timeline = timeline;
-          _loadError = null;
-          _isLoading = false;
-        });
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _loadError = error;
-          _isLoading = false;
-        });
-      }
-    } finally {
-      _isFetching = false;
-    }
   }
 
   Future<void> _performAction(
     Future<void> Function() action, {
     required String successMessage,
   }) async {
-    if (_isActing) {
-      return;
-    }
-    setState(() => _isActing = true);
     try {
       await action();
       if (mounted) {
@@ -120,13 +67,6 @@ class _CustomerOrderTimelineScreenState
       if (mounted) {
         AppSnackBar.showError(context, 'Gagal memproses pesanan: $error');
       }
-    } finally {
-      if (mounted) {
-        setState(() => _isActing = false);
-      }
-    }
-    if (mounted) {
-      await _loadTimeline();
     }
   }
 
@@ -144,49 +84,32 @@ class _CustomerOrderTimelineScreenState
       return;
     }
     await _performAction(
-      () => widget.dataSource.cancelOrder(widget.order.id),
+      _provider.cancelOrder,
       successMessage: 'Pesanan berhasil dibatalkan.',
     );
   }
 
-  Future<void> _decideAdditionalFee() async {
-    final timeline = _timeline;
+  Future<void> _decideAdditionalFee(bool approve) async {
+    final timeline = _provider.timeline;
     if (timeline == null) {
       return;
     }
-    final decision = await showDialog<bool>(
+    final confirmed = await AppDialog.show(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Persetujuan biaya tambahan'),
-        content: Text(
-          'Biaya tambahan ${Formatters.rupiah(timeline.order.biayaTambahan)}.'
-          '${timeline.order.alasanBiaya == null ? '' : '\n\nAlasan: ${timeline.order.alasanBiaya}'}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(null),
-            child: const Text('Kembali'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Tolak'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Setujui'),
-          ),
-        ],
-      ),
+      title: approve ? 'Setujui biaya tambahan?' : 'Tolak biaya tambahan?',
+      message: approve
+          ? 'Setujui biaya tambahan ${Formatters.rupiah(timeline.order.biayaTambahan)}?'
+          : 'Tolak biaya tambahan ${Formatters.rupiah(timeline.order.biayaTambahan)}?',
+      cancelLabel: 'Kembali',
+      confirmLabel: approve ? 'Setujui' : 'Tolak',
+      isDanger: !approve,
     );
-    if (decision == null || !mounted) {
+    if (!confirmed || !mounted) {
       return;
     }
     await _performAction(
-      () => widget.dataSource.decideAdditionalFee(
-        timeline.order.id,
-        approve: decision,
-      ),
-      successMessage: decision
+      () => _provider.decideAdditionalFee(approve: approve),
+      successMessage: approve
           ? 'Biaya tambahan disetujui.'
           : 'Biaya tambahan ditolak.',
     );
@@ -236,70 +159,68 @@ class _CustomerOrderTimelineScreenState
       return;
     }
     await _performAction(
-      () => widget.dataSource.submitComplaint(widget.order.id, content),
+      () => _provider.submitComplaint(content),
       successMessage: 'Komplain berhasil diajukan.',
     );
   }
 
   Future<void> _openPayment() async {
-    final timeline = _timeline;
+    final timeline = _provider.timeline;
     if (timeline == null) {
       return;
     }
     await Navigator.of(context)
         .pushNamed<void>(AppRoutes.payment, arguments: timeline.order);
     if (mounted) {
-      await _loadTimeline();
+      await _provider.load();
     }
   }
 
   Future<void> _openRating() async {
-    final timeline = _timeline;
+    final timeline = _provider.timeline;
     if (timeline == null) {
       return;
     }
     await Navigator.of(context)
         .pushNamed<void>(AppRoutes.rating, arguments: timeline.order);
     if (mounted) {
-      await _loadTimeline();
+      await _provider.load();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading && _timeline == null) {
+    final provider = context.watch<CustomerOrderTimelineProvider>();
+    if (provider.isLoading && provider.timeline == null) {
       return const Scaffold(
         appBar: _TimelineAppBar(),
         body: LoadingState(message: 'Memuat timeline pesanan...'),
       );
     }
-    if (_timeline == null) {
+    if (provider.timeline == null) {
       return Scaffold(
         appBar: const _TimelineAppBar(),
         body: ErrorState(
-          message: 'Gagal memuat timeline pesanan: $_loadError',
-          onRetry: () => unawaited(_loadTimeline()),
+          message: 'Gagal memuat timeline pesanan: ${provider.error}',
+          onRetry: provider.load,
         ),
       );
     }
 
-    final timeline = _timeline!;
+    final timeline = provider.timeline!;
     return Scaffold(
       appBar: _TimelineAppBar(
         title: 'Pesanan ${timeline.order.kodeOrder}',
-        onRefresh: _isFetching ? null : () => unawaited(_loadTimeline()),
+        onRefresh: provider.isFetching ? null : provider.load,
       ),
       body: RefreshIndicator(
-        onRefresh: _loadTimeline,
+        onRefresh: provider.load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(AppSpacing.lg),
           children: [
-            if (_loadError != null) ...[
-              _RefreshError(
-                error: _loadError!,
-                onRetry: () => unawaited(_loadTimeline()),
-              ),
+            if (provider.error != null) ...[
+              _RefreshError(error: provider.error!, onRetry: provider.load),
               const SizedBox(height: AppSpacing.md),
             ],
             _OrderSummaryCard(order: timeline.order),
@@ -311,7 +232,7 @@ class _CustomerOrderTimelineScreenState
               const SizedBox(height: AppSpacing.md),
               _AdditionalFeeCard(
                 order: timeline.order,
-                isActing: _isActing,
+                isActing: provider.isActing,
                 onDecide: _decideAdditionalFee,
               ),
             ],
@@ -322,7 +243,7 @@ class _CustomerOrderTimelineScreenState
             const SizedBox(height: AppSpacing.md),
             _CustomerActions(
               timeline: timeline,
-              isActing: _isActing,
+              isActing: provider.isActing,
               onCancel: _cancelOrder,
               onSubmitComplaint: _submitComplaint,
               onOpenPayment: _openPayment,
@@ -521,7 +442,7 @@ class _AdditionalFeeCard extends StatelessWidget {
 
   final Order order;
   final bool isActing;
-  final VoidCallback onDecide;
+  final ValueChanged<bool> onDecide;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -548,14 +469,14 @@ class _AdditionalFeeCard extends StatelessWidget {
                 child: AppButton(
                   label: 'Tolak',
                   variant: AppButtonVariant.secondary,
-                  onPressed: isActing ? null : onDecide,
+                  onPressed: isActing ? null : () => onDecide(false),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: AppButton(
                   label: 'Setujui',
-                  onPressed: isActing ? null : onDecide,
+                  onPressed: isActing ? null : () => onDecide(true),
                 ),
               ),
             ],
@@ -700,12 +621,11 @@ class _DetailRow extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: 104,
+        Expanded(
           child: Text(label, style: Theme.of(context).textTheme.bodySmall),
         ),
         const SizedBox(width: AppSpacing.sm),
-        Expanded(child: Text(value)),
+        Expanded(flex: 2, child: Text(value)),
       ],
     ),
   );

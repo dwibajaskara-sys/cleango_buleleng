@@ -1,22 +1,13 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../home/customer_home_data.dart';
 import '../../../models/order.dart';
 import '../../../models/service.dart';
 
 abstract interface class CustomerHomeDataSource {
   Future<CustomerHomeData> loadHome();
-}
 
-class CustomerHomeData {
-  const CustomerHomeData({
-    required this.services,
-    required this.activeOrders,
-    required this.serviceNames,
-  });
-
-  final List<Service> services;
-  final List<Order> activeOrders;
-  final Map<String, String> serviceNames;
+  Future<List<Order>> loadTrackedOrders(Set<String> orderIds);
 }
 
 class CustomerHomeRepository implements CustomerHomeDataSource {
@@ -63,5 +54,22 @@ class CustomerHomeRepository implements CustomerHomeDataSource {
       activeOrders: orders,
       serviceNames: serviceNames,
     );
+  }
+
+  @override
+  Future<List<Order>> loadTrackedOrders(Set<String> orderIds) async {
+    final user = _client.auth.currentUser;
+    if (user == null) {
+      throw StateError(
+        'Sesi pelanggan tidak ditemukan. Silakan masuk kembali.',
+      );
+    }
+    if (orderIds.isEmpty) return const [];
+    final rows = await _client
+        .from('orders')
+        .select()
+        .eq('pelanggan_id', user.id)
+        .inFilter('id', orderIds.toList(growable: false));
+    return rows.map(Order.fromJson).toList(growable: false);
   }
 }

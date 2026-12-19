@@ -1,8 +1,8 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
@@ -16,69 +16,34 @@ import '../../../models/mitra_public.dart';
 import '../../../models/order.dart';
 import '../../../models/payment.dart';
 import 'customer_payment_data.dart';
-import 'customer_payment_proof_picker.dart';
+import '../provider/customer_payment_provider.dart';
 
 class CustomerPaymentScreen extends StatefulWidget {
-  const CustomerPaymentScreen({
-    super.key,
-    required this.order,
-    required this.dataSource,
-    required this.proofPicker,
-  });
+  const CustomerPaymentScreen({super.key, required this.order});
 
   final Order order;
-  final CustomerPaymentDataSource dataSource;
-  final CustomerPaymentProofPicker proofPicker;
 
   @override
   State<CustomerPaymentScreen> createState() => _CustomerPaymentScreenState();
 }
 
 class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
-  CustomerPaymentData? _paymentData;
-  String? _proofPath;
-  PaymentMethod _method = PaymentMethod.cod;
-  Object? _loadError;
-  bool _isLoading = true;
-  bool _isFetching = false;
-  bool _isSubmitting = false;
+  late CustomerPaymentProvider _provider;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadPayment());
+    _provider = context.read<CustomerPaymentProvider>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _provider.load(widget.order.id);
+    });
   }
 
-  Future<void> _loadPayment() async {
-    if (_isFetching || _isSubmitting) {
-      return;
-    }
-    _isFetching = true;
-    if (mounted) {
-      setState(() {
-        _isLoading = _paymentData == null;
-        _loadError = null;
-      });
-    }
-
-    try {
-      final paymentData = await widget.dataSource.loadPayment(widget.order.id);
-      if (mounted) {
-        setState(() {
-          _paymentData = paymentData;
-          _loadError = null;
-          _isLoading = false;
-        });
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _loadError = error;
-          _isLoading = false;
-        });
-      }
-    } finally {
-      _isFetching = false;
+  @override
+  void didUpdateWidget(covariant CustomerPaymentScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.order.id != widget.order.id) {
+      _provider.load(widget.order.id);
     }
   }
 
@@ -107,10 +72,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
     }
 
     try {
-      final path = await widget.proofPicker.pickImage(source);
-      if (path != null && mounted) {
-        setState(() => _proofPath = path);
-      }
+      await _provider.selectProof(source);
     } catch (error) {
       if (mounted) {
         AppSnackBar.showError(context, 'Gagal memilih bukti transfer: $error');
@@ -119,8 +81,8 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
   }
 
   Future<void> _submitPayment() async {
-    final data = _paymentData;
-    if (data == null || _isSubmitting) {
+    final data = _provider.data;
+    if (data == null || _provider.isSubmitting) {
       return;
     }
     if (!data.canSubmitPayment) {
@@ -130,14 +92,15 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
       );
       return;
     }
-    if (_method == PaymentMethod.transfer && !data.canTransfer) {
+    if (_provider.method == PaymentMethod.transfer && !data.canTransfer) {
       AppSnackBar.showError(
         context,
         'Informasi rekening mitra belum tersedia.',
       );
       return;
     }
-    if (_method == PaymentMethod.transfer && _proofPath == null) {
+    if (_provider.method == PaymentMethod.transfer &&
+        _provider.proofPath == null) {
       AppSnackBar.showError(context, 'Pilih bukti transfer terlebih dahulu.');
       return;
     }
@@ -145,7 +108,7 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
     final confirmed = await AppDialog.show(
       context: context,
       title: 'Konfirmasi pembayaran',
-      message: _method == PaymentMethod.cod
+      message: _provider.method == PaymentMethod.cod
           ? 'Konfirmasi pembayaran COD sebesar '
                 '${Formatters.rupiah(data.order.hargaFinal)}? Mitra akan '
                 'memverifikasi pembayaran setelah layanan selesai.'
@@ -158,17 +121,11 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
       return;
     }
 
-    setState(() => _isSubmitting = true);
     try {
-      await widget.dataSource.submitPayment(
-        data.order,
-        method: _method,
-        proofPath: _method == PaymentMethod.transfer ? _proofPath : null,
-      );
+      await _provider.submitPayment();
       if (!mounted) {
         return;
       }
-      setState(() => _proofPath = null);
       AppSnackBar.showSuccess(
         context,
         'Pembayaran berhasil dikirim dan menunggu verifikasi mitra.',
@@ -177,38 +134,34 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
       if (mounted) {
         AppSnackBar.showError(context, 'Gagal mengirim pembayaran: $error');
       }
-    } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
-    }
-    if (mounted) {
-      await _loadPayment();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading && _paymentData == null) {
+    final provider = context.watch<CustomerPaymentProvider>();
+    if (provider.isLoading && provider.data == null) {
       return const Scaffold(
         appBar: _PaymentAppBar(),
         body: LoadingState(message: 'Memuat informasi pembayaran...'),
       );
     }
-    if (_paymentData == null) {
+    if (provider.data == null) {
       return Scaffold(
         appBar: const _PaymentAppBar(),
         body: ErrorState(
-          message: 'Gagal memuat informasi pembayaran: $_loadError',
-          onRetry: () => unawaited(_loadPayment()),
+          message: 'Gagal memuat informasi pembayaran: ${provider.loadError}',
+          onRetry: () => provider.load(widget.order.id),
         ),
       );
     }
 
-    final data = _paymentData!;
+    final data = provider.data!;
     return Scaffold(
       appBar: _PaymentAppBar(
-        onRefresh: _isFetching ? null : () => unawaited(_loadPayment()),
+        onRefresh: provider.isFetching
+            ? null
+            : () => provider.load(widget.order.id),
       ),
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
@@ -218,25 +171,21 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
             const SizedBox(height: AppSpacing.md),
             _ExistingPaymentCard(payment: data.latestPayment!),
           ],
-          if (_loadError != null) ...[
+          if (provider.loadError != null) ...[
             const SizedBox(height: AppSpacing.md),
             _RefreshError(
-              error: _loadError!,
-              onRetry: () => unawaited(_loadPayment()),
+              error: provider.loadError!,
+              onRetry: () => provider.load(widget.order.id),
             ),
           ],
           const SizedBox(height: AppSpacing.md),
           if (data.canSubmitPayment)
             _PaymentForm(
               data: data,
-              method: _method,
-              proofPath: _proofPath,
-              isSubmitting: _isSubmitting,
-              onMethodChanged: (method) {
-                if (method == PaymentMethod.cod || data.canTransfer) {
-                  setState(() => _method = method);
-                }
-              },
+              method: provider.method,
+              proofPath: provider.proofPath,
+              isSubmitting: provider.isSubmitting,
+              onMethodChanged: provider.setMethod,
               onSelectProof: _selectProof,
               onSubmit: _submitPayment,
             )
@@ -365,102 +314,109 @@ class _PaymentForm extends StatelessWidget {
   final VoidCallback onSubmit;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Pilih metode pembayaran',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Wrap(
-            spacing: AppSpacing.sm,
-            children: [
-              ChoiceChip(
-                label: const Text('COD'),
-                selected: method == PaymentMethod.cod,
-                onSelected: (selected) {
-                  if (selected) {
-                    onMethodChanged(PaymentMethod.cod);
-                  }
-                },
-              ),
-              ChoiceChip(
-                label: const Text('Transfer'),
-                selected: method == PaymentMethod.transfer,
-                onSelected: data.canTransfer
-                    ? (selected) {
-                        if (selected) {
-                          onMethodChanged(PaymentMethod.transfer);
+  Widget build(BuildContext context) {
+    final selectedProofPath = proofPath;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Pilih metode pembayaran',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Wrap(
+              spacing: AppSpacing.sm,
+              children: [
+                ChoiceChip(
+                  label: const Text('COD'),
+                  selected: method == PaymentMethod.cod,
+                  onSelected: (selected) {
+                    if (selected) {
+                      onMethodChanged(PaymentMethod.cod);
+                    }
+                  },
+                ),
+                ChoiceChip(
+                  label: const Text('Transfer'),
+                  selected: method == PaymentMethod.transfer,
+                  onSelected: data.canTransfer
+                      ? (selected) {
+                          if (selected) {
+                            onMethodChanged(PaymentMethod.transfer);
+                          }
                         }
-                      }
-                    : null,
+                      : null,
+                ),
+              ],
+            ),
+            if (!data.canTransfer) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Transfer belum tersedia karena informasi rekening mitra belum '
+                'lengkap. Silakan pilih COD.',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
-          ),
-          if (!data.canTransfer) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Transfer belum tersedia karena informasi rekening mitra belum '
-              'lengkap. Silakan pilih COD.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-          if (method == PaymentMethod.transfer) ...[
-            const SizedBox(height: AppSpacing.md),
-            _BankAccountCard(mitra: data.mitra),
-            const SizedBox(height: AppSpacing.md),
-            OutlinedButton.icon(
-              onPressed: isSubmitting ? null : onSelectProof,
-              icon: const Icon(Icons.upload_file_outlined),
-              label: Text(
-                proofPath == null
-                    ? 'Pilih bukti transfer'
-                    : 'Ganti bukti transfer',
-              ),
-            ),
-            if (proofPath != null) ...[
-              const SizedBox(height: AppSpacing.sm),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.sm),
-                child: Image.file(
-                  File(proofPath!),
-                  height: 200,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => const Text(
-                    'Pratinjau bukti tidak tersedia; file akan tetap divalidasi '
-                    'saat dikirim.',
-                  ),
+            if (method == PaymentMethod.transfer) ...[
+              const SizedBox(height: AppSpacing.md),
+              _BankAccountCard(mitra: data.mitra),
+              const SizedBox(height: AppSpacing.md),
+              OutlinedButton.icon(
+                onPressed: isSubmitting ? null : onSelectProof,
+                icon: const Icon(Icons.upload_file_outlined),
+                label: Text(
+                  selectedProofPath == null
+                      ? 'Pilih bukti transfer'
+                      : 'Ganti bukti transfer',
                 ),
               ),
+              if (selectedProofPath != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * 0.3,
+                    ),
+                    child: Image.file(
+                      File(selectedProofPath),
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) => const Text(
+                        'Pratinjau bukti tidak tersedia; file akan tetap divalidasi '
+                        'saat dikirim.',
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              method == PaymentMethod.cod
+                  ? 'Pembayaran COD akan diverifikasi mitra setelah layanan selesai.'
+                  : 'Unggah foto bukti transfer. Format JPG, PNG, atau WEBP; '
+                        'maksimal 5 MB.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            AppButton(
+              label: method == PaymentMethod.cod
+                  ? 'Kirim pembayaran COD'
+                  : 'Kirim bukti transfer',
+              icon: Icons.check_circle_outline,
+              fullWidth: true,
+              isLoading: isSubmitting,
+              onPressed: isSubmitting ? null : onSubmit,
+            ),
           ],
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            method == PaymentMethod.cod
-                ? 'Pembayaran COD akan diverifikasi mitra setelah layanan selesai.'
-                : 'Unggah foto bukti transfer. Format JPG, PNG, atau WEBP; '
-                      'maksimal 5 MB.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          AppButton(
-            label: method == PaymentMethod.cod
-                ? 'Kirim pembayaran COD'
-                : 'Kirim bukti transfer',
-            icon: Icons.check_circle_outline,
-            fullWidth: true,
-            isLoading: isSubmitting,
-            onPressed: isSubmitting ? null : onSubmit,
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _BankAccountCard extends StatelessWidget {

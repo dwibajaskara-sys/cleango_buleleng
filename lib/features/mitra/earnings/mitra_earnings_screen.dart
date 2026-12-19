@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
@@ -12,6 +13,7 @@ import '../../../core/widgets/status_badge.dart';
 import '../../../models/order.dart';
 import '../../../models/rating.dart';
 import '../provider/mitra_earnings_provider.dart';
+import '../widgets/mitra_bottom_navigation.dart';
 
 /// Screen 18 - Pendapatan, Rating & Riwayat Mitra.
 ///
@@ -77,6 +79,9 @@ class _MitraEarningsScreenState extends State<MitraEarningsScreen> {
         ),
         body: SafeArea(
           child: _buildBody(provider),
+        ),
+        bottomNavigationBar: const MitraBottomNavigation(
+          currentRoute: AppRoutes.mitraEarnings,
         ),
       ),
     );
@@ -253,8 +258,8 @@ class _MitraEarningsScreenState extends State<MitraEarningsScreen> {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: const [
-            SizedBox(
-              height: 320,
+            AspectRatio(
+              aspectRatio: 1.2,
               child: EmptyState(
                 icon: Icons.star_border,
                 title: 'Belum Ada Rating',
@@ -388,8 +393,8 @@ class _MitraEarningsScreenState extends State<MitraEarningsScreen> {
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: const [
-            SizedBox(
-              height: 320,
+            AspectRatio(
+              aspectRatio: 1.2,
               child: EmptyState(
                 icon: Icons.history,
                 title: 'Belum Ada Order Selesai',

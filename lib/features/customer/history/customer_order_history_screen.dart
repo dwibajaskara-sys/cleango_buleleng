@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -12,12 +13,11 @@ import '../../../core/widgets/offline_banner.dart';
 import '../../../core/widgets/order_card.dart';
 import '../../../models/order.dart';
 import '../../../models/order_history_entry.dart';
-import 'customer_order_history_data.dart';
+import '../provider/customer_order_history_provider.dart';
+import '../widgets/customer_bottom_navigation.dart';
 
 class CustomerOrderHistoryScreen extends StatefulWidget {
-  const CustomerOrderHistoryScreen({super.key, required this.dataSource});
-
-  final CustomerOrderHistoryDataSource dataSource;
+  const CustomerOrderHistoryScreen({super.key});
 
   @override
   State<CustomerOrderHistoryScreen> createState() =>
@@ -26,85 +26,25 @@ class CustomerOrderHistoryScreen extends StatefulWidget {
 
 class _CustomerOrderHistoryScreenState
     extends State<CustomerOrderHistoryScreen> {
-  CustomerOrderHistoryData? _historyData;
-  StreamSubscription<bool>? _connectivitySubscription;
-  Object? _loadError;
-  String _selectedStatus = 'all';
-  bool _isLoading = true;
-  bool _isFetching = false;
-  bool _reloadRequested = false;
+  late CustomerOrderHistoryProvider _provider;
 
   @override
   void initState() {
     super.initState();
-    _connectivitySubscription = widget.dataSource.connectivityChanges.listen(
-      _onConnectivityChanged,
-      onError: (Object error, StackTrace stackTrace) {
-        if (mounted) {
-          setState(() => _loadError = error);
-        }
-      },
-    );
-    unawaited(_loadHistory());
+    _provider = context.read<CustomerOrderHistoryProvider>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _provider.start();
+    });
   }
 
   @override
   void dispose() {
-    _connectivitySubscription?.cancel();
+    unawaited(_provider.stop());
     super.dispose();
   }
 
-  void _onConnectivityChanged(bool isOnline) {
-    final historyData = _historyData;
-    if (historyData != null && historyData.isOffline == !isOnline) {
-      return;
-    }
-    if (_isFetching) {
-      _reloadRequested = true;
-      return;
-    }
-    unawaited(_loadHistory());
-  }
-
-  Future<void> _loadHistory() async {
-    if (_isFetching) {
-      return;
-    }
-    _isFetching = true;
-    if (mounted) {
-      setState(() {
-        _isLoading = _historyData == null;
-        _loadError = null;
-      });
-    }
-
-    try {
-      final historyData = await widget.dataSource.loadHistory();
-      if (mounted) {
-        setState(() {
-          _historyData = historyData;
-          _loadError = null;
-          _isLoading = false;
-        });
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _loadError = error;
-          _isLoading = false;
-        });
-      }
-    } finally {
-      _isFetching = false;
-      if (_reloadRequested && mounted) {
-        _reloadRequested = false;
-        unawaited(_loadHistory());
-      }
-    }
-  }
-
   Future<void> _openOrder(OrderHistoryEntry entry) async {
-    final historyData = _historyData;
+    final historyData = context.read<CustomerOrderHistoryProvider>().data;
     if (historyData?.isOffline ?? true) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -127,38 +67,41 @@ class _CustomerOrderHistoryScreenState
     await Navigator.of(context)
         .pushNamed<void>(AppRoutes.orderTimeline, arguments: order);
     if (mounted) {
-      await _loadHistory();
+      await context.read<CustomerOrderHistoryProvider>().load();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading && _historyData == null) {
+    final provider = context.watch<CustomerOrderHistoryProvider>();
+    if (provider.isLoading && provider.data == null) {
       return const Scaffold(
         appBar: _HistoryAppBar(),
         body: LoadingState(message: 'Memuat riwayat pesanan...'),
       );
     }
-    if (_historyData == null) {
+    if (provider.data == null) {
       return Scaffold(
         appBar: const _HistoryAppBar(),
         body: ErrorState(
-          message: 'Gagal memuat riwayat pesanan: $_loadError',
-          onRetry: () => unawaited(_loadHistory()),
+          message: 'Gagal memuat riwayat pesanan: ${provider.error}',
+          onRetry: provider.load,
         ),
       );
     }
 
-    final historyData = _historyData!;
-    final filteredEntries = _selectedStatus == 'all'
+    final historyData = provider.data!;
+    final filteredEntries = provider.selectedStatus == 'all'
         ? historyData.entries
         : historyData.entries
-              .where((entry) => entry.status.toJson() == _selectedStatus)
+              .where(
+                (entry) => entry.status.toJson() == provider.selectedStatus,
+              )
               .toList(growable: false);
 
     return Scaffold(
       appBar: _HistoryAppBar(
-        onRefresh: _isFetching ? null : () => unawaited(_loadHistory()),
+        onRefresh: provider.isFetching ? null : provider.load,
       ),
       body: Column(
         children: [
@@ -168,23 +111,23 @@ class _CustomerOrderHistoryScreenState
               isOffline: historyData.isOffline,
               error: historyData.warning!,
             ),
-          if (_loadError != null)
+          if (provider.error != null)
             _HistoryNotice(
               isOffline: historyData.isOffline,
-              error: _loadError!,
+              error: provider.error!,
             ),
           Expanded(
             child: RefreshIndicator(
-              onRefresh: _loadHistory,
+              onRefresh: provider.load,
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 children: [
                   _StatusFilter(
-                    selectedStatus: _selectedStatus,
+                    selectedStatus: provider.selectedStatus,
                     onChanged: (status) {
                       if (status != null) {
-                        setState(() => _selectedStatus = status);
+                        provider.setSelectedStatus(status);
                       }
                     },
                   ),
@@ -194,7 +137,7 @@ class _CustomerOrderHistoryScreenState
                       padding: const EdgeInsets.only(top: AppSpacing.xl),
                       child: EmptyState(
                         icon: Icons.history,
-                        title: _selectedStatus == 'all'
+                        title: provider.selectedStatus == 'all'
                             ? 'Belum ada riwayat pesanan'
                             : 'Tidak ada pesanan dengan status ini',
                         message: historyData.isOffline
@@ -216,6 +159,9 @@ class _CustomerOrderHistoryScreenState
             ),
           ),
         ],
+      ),
+      bottomNavigationBar: const CustomerBottomNavigation(
+        currentRoute: AppRoutes.customerHistory,
       ),
     );
   }

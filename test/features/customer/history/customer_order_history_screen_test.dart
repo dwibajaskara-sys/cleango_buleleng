@@ -1,10 +1,12 @@
 import 'package:cleango_buleleng/features/customer/history/customer_order_history_data.dart';
 import 'package:cleango_buleleng/features/customer/history/customer_order_history_screen.dart';
+import 'package:cleango_buleleng/features/customer/provider/customer_order_history_provider.dart';
 import 'package:cleango_buleleng/models/order.dart';
 import 'package:cleango_buleleng/models/order_history_entry.dart';
 import 'package:cleango_buleleng/core/widgets/offline_banner.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 class _FakeHistoryDataSource implements CustomerOrderHistoryDataSource {
   _FakeHistoryDataSource(this.data);
@@ -86,14 +88,18 @@ void main() {
     );
     Order? routedOrder;
     await tester.pumpWidget(
-      MaterialApp(
-        home: CustomerOrderHistoryScreen(dataSource: dataSource),
-        onGenerateRoute: (settings) {
-          routedOrder = settings.arguments as Order;
-          return MaterialPageRoute<void>(
-            builder: (_) => const Scaffold(body: Text('Order timeline route')),
-          );
-        },
+      ChangeNotifierProvider(
+        create: (_) => CustomerOrderHistoryProvider(dataSource),
+        child: MaterialApp(
+          home: const CustomerOrderHistoryScreen(),
+          onGenerateRoute: (settings) {
+            routedOrder = settings.arguments as Order;
+            return MaterialPageRoute<void>(
+              builder: (_) =>
+                  const Scaffold(body: Text('Order timeline route')),
+            );
+          },
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -105,8 +111,10 @@ void main() {
   });
 }
 
-Widget _historyApp(_FakeHistoryDataSource dataSource) =>
-    MaterialApp(home: CustomerOrderHistoryScreen(dataSource: dataSource));
+Widget _historyApp(_FakeHistoryDataSource dataSource) => ChangeNotifierProvider(
+  create: (_) => CustomerOrderHistoryProvider(dataSource),
+  child: const MaterialApp(home: CustomerOrderHistoryScreen()),
+);
 
 Order _order(String id, OrderStatus status) => Order(
   id: id,

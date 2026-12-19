@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -15,6 +17,7 @@ import '../../../models/complaint.dart';
 import '../../../models/mitra_cancel_log.dart';
 import '../../../models/order.dart';
 import '../provider/admin_monitoring_provider.dart';
+import '../widgets/admin_navigation_drawer.dart';
 
 /// Screen 21 - Admin: Monitoring Transaksi & Komplain.
 ///
@@ -78,6 +81,7 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
   ) async {
     final controller = TextEditingController();
     ComplaintAction? selected;
+    String? validationError;
     return showDialog<({ComplaintAction tindakan, String tanggapan})>(
       context: context,
       builder: (dialogContext) {
@@ -114,35 +118,50 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
                           ComplaintAction.ditolak,
                           'Tolak',
                           selected,
-                          (v) => setDialogState(() => selected = v),
+                          (v) => setDialogState(() {
+                            selected = v;
+                            validationError = null;
+                          }),
                         ),
                         _actionChip(
                           context,
                           ComplaintAction.peringatanMitra,
                           'Peringatan Mitra',
                           selected,
-                          (v) => setDialogState(() => selected = v),
+                          (v) => setDialogState(() {
+                            selected = v;
+                            validationError = null;
+                          }),
                         ),
                         _actionChip(
                           context,
                           ComplaintAction.suspendMitra,
                           'Suspend Mitra',
                           selected,
-                          (v) => setDialogState(() => selected = v),
+                          (v) => setDialogState(() {
+                            selected = v;
+                            validationError = null;
+                          }),
                         ),
                         _actionChip(
                           context,
                           ComplaintAction.koreksiHarga,
                           'Koreksi Harga',
                           selected,
-                          (v) => setDialogState(() => selected = v),
+                          (v) => setDialogState(() {
+                            selected = v;
+                            validationError = null;
+                          }),
                         ),
                         _actionChip(
                           context,
                           ComplaintAction.dispute,
                           'Dispute',
                           selected,
-                          (v) => setDialogState(() => selected = v),
+                          (v) => setDialogState(() {
+                            selected = v;
+                            validationError = null;
+                          }),
                         ),
                       ],
                     ),
@@ -156,10 +175,21 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
                       controller: controller,
                       maxLines: 4,
                       maxLength: 500,
+                      onChanged: (_) =>
+                          setDialogState(() => validationError = null),
                       decoration: const InputDecoration(
                         hintText: 'Tulis tanggapan untuk pelanggan...',
                       ),
                     ),
+                    if (validationError != null) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        validationError!,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -173,11 +203,21 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
                   onPressed: () {
                     final action = selected;
                     final text = controller.text.trim();
-                    if (action == null || text.isEmpty) return;
-                    Navigator.of(dialogContext).pop((
-                      tindakan: action,
-                      tanggapan: text,
-                    ));
+                    if (action == null) {
+                      setDialogState(
+                        () =>
+                            validationError = 'Pilih tindakan terlebih dahulu.',
+                      );
+                      return;
+                    }
+                    if (Validators.requiredField(text) != null) {
+                      setDialogState(
+                        () => validationError = 'Tanggapan wajib diisi.',
+                      );
+                      return;
+                    }
+                    Navigator.of(dialogContext)
+                        .pop((tindakan: action, tanggapan: text));
                   },
                 ),
               ],
@@ -230,9 +270,10 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
             ],
           ),
         ),
-        body: SafeArea(
-          child: _buildBody(provider),
+        drawer: const AdminNavigationDrawer(
+          currentRoute: AppRoutes.adminMonitoring,
         ),
+        body: SafeArea(child: _buildBody(provider)),
       ),
     );
   }
@@ -243,7 +284,8 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
     }
     if (provider.state == AdminMonitoringViewState.error) {
       return ErrorState(
-        message: provider.errorMessage ??
+        message:
+            provider.errorMessage ??
             'Gagal memuat data monitoring. Periksa koneksi Anda.',
         onRetry: () => context.read<AdminMonitoringProvider>().load(),
       );
@@ -273,8 +315,8 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: const [
-                      SizedBox(
-                        height: 320,
+                      AspectRatio(
+                        aspectRatio: 1.2,
                         child: EmptyState(
                           icon: Icons.receipt_long_outlined,
                           title: 'Tidak Ada Order',
@@ -289,8 +331,7 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
                     itemCount: orders.length,
                     separatorBuilder: (_, _) =>
                         const SizedBox(height: AppSpacing.md),
-                    itemBuilder: (context, index) =>
-                        _orderCard(orders[index]),
+                    itemBuilder: (context, index) => _orderCard(orders[index]),
                   ),
           ),
         ),
@@ -370,42 +411,106 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
   Widget _orderCard(Order order) {
     return Card(
       margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    order.kodeOrder,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleMedium,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: () => _showOrderDetail(order),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      order.kodeOrder,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                StatusBadge(status: order.status),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              Formatters.rupiah(order.hargaFinal),
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              '${order.kecamatan} · ${Formatters.dateTime(order.createdAt)}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
+                  const SizedBox(width: AppSpacing.sm),
+                  StatusBadge(status: order.status),
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                Formatters.rupiah(order.hargaFinal),
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '${order.kecamatan} · ${Formatters.dateTime(order.createdAt)}',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: AppColors.textSecondary),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  Future<void> _showOrderDetail(Order order) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (context) => Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              order.kodeOrder,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: StatusBadge(status: order.status),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            _orderDetailRow('Alamat', order.alamat),
+            _orderDetailRow('Kecamatan', order.kecamatan),
+            _orderDetailRow('Jadwal', Formatters.dateTime(order.jadwal)),
+            _orderDetailRow('Dibuat', Formatters.dateTime(order.createdAt)),
+            if (order.catatan != null && order.catatan!.trim().isNotEmpty)
+              _orderDetailRow('Catatan', order.catatan!),
+            const Divider(height: AppSpacing.xl),
+            _orderDetailRow('Estimasi', Formatters.rupiah(order.estimasiHarga)),
+            _orderDetailRow('Biaya jarak', Formatters.rupiah(order.biayaJarak)),
+            _orderDetailRow(
+              'Biaya tambahan',
+              Formatters.rupiah(order.biayaTambahan),
+            ),
+            _orderDetailRow(
+              'Persetujuan biaya',
+              order.persetujuanBiaya.toJson(),
+            ),
+            _orderDetailRow('Total', Formatters.rupiah(order.hargaFinal)),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _orderDetailRow(String label, String value) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: AppColors.textSecondary),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Text(value, style: Theme.of(context).textTheme.bodyMedium),
+      ],
+    ),
+  );
 
   // =====================================================================
   // TAB KOMPLAIN
@@ -423,8 +528,8 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     children: const [
-                      SizedBox(
-                        height: 320,
+                      AspectRatio(
+                        aspectRatio: 1.2,
                         child: EmptyState(
                           icon: Icons.report_problem_outlined,
                           title: 'Tidak Ada Komplain',
@@ -493,10 +598,7 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
     );
   }
 
-  Widget _complaintCard(
-    AdminMonitoringProvider provider,
-    Complaint complaint,
-  ) {
+  Widget _complaintCard(AdminMonitoringProvider provider, Complaint complaint) {
     final pelaporNama =
         provider.profileNamaById[complaint.pelaporId] ?? 'Pengguna';
     final kodeOrder =
@@ -528,15 +630,11 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
             const SizedBox(height: AppSpacing.xs),
             Text(
               'Pelapor: $pelaporNama · ${Formatters.dateTime(complaint.createdAt)}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: AppSpacing.md),
-            Text(
-              complaint.isi,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
+            Text(complaint.isi, style: Theme.of(context).textTheme.bodyMedium),
             if (complaint.tindakanAdmin != null) ...[
               const SizedBox(height: AppSpacing.md),
               Text(
@@ -608,8 +706,8 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: const [
-                SizedBox(
-                  height: 320,
+                AspectRatio(
+                  aspectRatio: 1.2,
                   child: EmptyState(
                     icon: Icons.cancel_outlined,
                     title: 'Tidak Ada Pembatalan',
@@ -629,10 +727,7 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
     );
   }
 
-  Widget _cancelLogCard(
-    AdminMonitoringProvider provider,
-    MitraCancelLog log,
-  ) {
+  Widget _cancelLogCard(AdminMonitoringProvider provider, MitraCancelLog log) {
     final mitraNama = provider.profileNamaById[log.mitraId] ?? 'Mitra';
     final kodeOrder = provider.orderKodeById[log.orderId] ?? log.orderId;
     return Card(
@@ -663,9 +758,8 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
             const SizedBox(height: AppSpacing.xs),
             Text(
               'Mitra: $mitraNama · ${Formatters.dateTime(log.createdAt)}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: AppSpacing.md),
             Text(
@@ -730,10 +824,8 @@ class _AdminMonitoringScreenState extends State<AdminMonitoringScreen> {
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w600,
-        ),
+        style: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(color: color, fontWeight: FontWeight.w600),
       ),
     );
   }

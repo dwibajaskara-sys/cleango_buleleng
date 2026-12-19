@@ -1,13 +1,63 @@
 import 'package:cleango_buleleng/core/routing/app_router.dart';
+import 'package:cleango_buleleng/core/notif/notification_service.dart';
 import 'package:cleango_buleleng/core/widgets/order_card.dart';
+import 'package:cleango_buleleng/features/customer/home/customer_home_data.dart';
 import 'package:cleango_buleleng/features/customer/home/customer_home_screen.dart';
 import 'package:cleango_buleleng/features/customer/repository/customer_home_repository.dart';
+import 'package:cleango_buleleng/features/customer/provider/customer_home_provider.dart';
 import 'package:cleango_buleleng/models/order.dart';
 import 'package:cleango_buleleng/models/service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 void main() {
+  test(
+    'notifies only on active-order transitions after the baseline',
+    () async {
+      final service = _service();
+      final dataSource = _FakeCustomerHomeDataSource(
+        data: CustomerHomeData(
+          services: [service],
+          activeOrders: [_order()],
+          serviceNames: {service.id: service.nama},
+        ),
+      );
+      final notifications = <AppNotificationType>[];
+      final provider = CustomerHomeProvider(
+        dataSource,
+        showNotification: (payload) async => notifications.add(payload.type),
+        pollingInterval: const Duration(hours: 1),
+      );
+
+      await provider.load();
+      expect(notifications, isEmpty);
+
+      dataSource.data = CustomerHomeData(
+        services: [service],
+        activeOrders: [
+          _order(
+            status: OrderStatus.dikerjakan,
+            feeApproval: FeeApproval.menunggu,
+          ),
+        ],
+        serviceNames: {service.id: service.nama},
+      );
+      await provider.refresh();
+      expect(notifications, [
+        AppNotificationType.statusBerubah,
+        AppNotificationType.persetujuanBiaya,
+      ]);
+
+      await provider.refresh();
+      expect(notifications, [
+        AppNotificationType.statusBerubah,
+        AppNotificationType.persetujuanBiaya,
+      ]);
+      provider.dispose();
+    },
+  );
+
   testWidgets('loads service catalog and opens the selected service', (
     tester,
   ) async {
@@ -22,18 +72,21 @@ void main() {
     String? openedServiceId;
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: CustomerHomeScreen(dataSource: dataSource),
-        onGenerateRoute: (settings) {
-          if (settings.name == AppRoutes.serviceDetail) {
-            final selectedService = settings.arguments! as Service;
-            openedServiceId = selectedService.id;
-            return MaterialPageRoute<void>(
-              builder: (_) => Text('Detail ${selectedService.nama}'),
-            );
-          }
-          return null;
-        },
+      ChangeNotifierProvider(
+        create: (_) => CustomerHomeProvider(dataSource),
+        child: MaterialApp(
+          home: const CustomerHomeScreen(),
+          onGenerateRoute: (settings) {
+            if (settings.name == AppRoutes.serviceDetail) {
+              final selectedService = settings.arguments! as Service;
+              openedServiceId = selectedService.id;
+              return MaterialPageRoute<void>(
+                builder: (_) => Text('Detail ${selectedService.nama}'),
+              );
+            }
+            return null;
+          },
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -58,17 +111,20 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: CustomerHomeScreen(dataSource: dataSource),
-        onGenerateRoute: (settings) {
-          if (settings.name == AppRoutes.orderTimeline) {
-            final selectedOrder = settings.arguments! as Order;
-            return MaterialPageRoute<void>(
-              builder: (_) => Text('Timeline ${selectedOrder.kodeOrder}'),
-            );
-          }
-          return null;
-        },
+      ChangeNotifierProvider(
+        create: (_) => CustomerHomeProvider(dataSource),
+        child: MaterialApp(
+          home: const CustomerHomeScreen(),
+          onGenerateRoute: (settings) {
+            if (settings.name == AppRoutes.orderTimeline) {
+              final selectedOrder = settings.arguments! as Order;
+              return MaterialPageRoute<void>(
+                builder: (_) => Text('Timeline ${selectedOrder.kodeOrder}'),
+              );
+            }
+            return null;
+          },
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -93,7 +149,10 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(home: CustomerHomeScreen(dataSource: dataSource)),
+      ChangeNotifierProvider(
+        create: (_) => CustomerHomeProvider(dataSource),
+        child: const MaterialApp(home: CustomerHomeScreen()),
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -109,7 +168,7 @@ void main() {
 class _FakeCustomerHomeDataSource implements CustomerHomeDataSource {
   _FakeCustomerHomeDataSource({required this.data, this.failFirstLoad = false});
 
-  final CustomerHomeData data;
+  CustomerHomeData data;
   final bool failFirstLoad;
   int loadCount = 0;
 
@@ -121,6 +180,10 @@ class _FakeCustomerHomeDataSource implements CustomerHomeDataSource {
     }
     return data;
   }
+
+  @override
+  Future<List<Order>> loadTrackedOrders(Set<String> orderIds) async =>
+      data.activeOrders.where((order) => orderIds.contains(order.id)).toList();
 }
 
 Service _service() => Service(
@@ -133,7 +196,10 @@ Service _service() => Service(
   createdAt: DateTime.utc(2026, 12, 18),
 );
 
-Order _order() => Order(
+Order _order({
+  OrderStatus status = OrderStatus.menungguMitra,
+  FeeApproval feeApproval = FeeApproval.tidakAda,
+}) => Order(
   id: 'order-1',
   kodeOrder: 'CG-2026-0001',
   pelangganId: 'customer-1',
@@ -150,8 +216,8 @@ Order _order() => Order(
   biayaJarak: 0,
   hargaFinal: 60000,
   biayaTambahan: 0,
-  persetujuanBiaya: FeeApproval.tidakAda,
-  status: OrderStatus.menungguMitra,
+  persetujuanBiaya: feeApproval,
+  status: status,
   createdAt: DateTime.utc(2026, 12, 18),
   updatedAt: DateTime.utc(2026, 12, 18),
 );

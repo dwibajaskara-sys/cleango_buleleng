@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -11,16 +12,12 @@ import '../../../core/widgets/loading_state.dart';
 import '../../../models/service.dart';
 import 'customer_order_form_data.dart';
 import 'customer_order_summary_data.dart';
+import '../provider/customer_order_summary_provider.dart';
 
 class CustomerOrderSummaryScreen extends StatefulWidget {
-  const CustomerOrderSummaryScreen({
-    super.key,
-    required this.submission,
-    required this.dataSource,
-  });
+  const CustomerOrderSummaryScreen({super.key, required this.submission});
 
   final OrderFormSubmission submission;
-  final CustomerOrderSummaryDataSource dataSource;
 
   @override
   State<CustomerOrderSummaryScreen> createState() =>
@@ -29,58 +26,41 @@ class CustomerOrderSummaryScreen extends StatefulWidget {
 
 class _CustomerOrderSummaryScreenState
     extends State<CustomerOrderSummaryScreen> {
-  late Future<CustomerOrderPriceSummary> _priceSummaryFuture;
-
   @override
   void initState() {
     super.initState();
-    _loadPriceSummary();
-  }
-
-  void _loadPriceSummary() {
-    _priceSummaryFuture = widget.dataSource.loadPriceSummary(widget.submission);
-  }
-
-  void _retryLoading() {
-    setState(_loadPriceSummary);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<CustomerOrderSummaryProvider>().load(widget.submission);
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<CustomerOrderPriceSummary>(
-      future: _priceSummaryFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            appBar: _SummaryAppBar(),
-            body: LoadingState(message: 'Menghitung estimasi harga...'),
-          );
-        }
-        if (snapshot.hasError) {
-          return Scaffold(
-            appBar: const _SummaryAppBar(),
-            body: ErrorState(
-              message: 'Gagal menyiapkan ringkasan harga: ${snapshot.error}',
-              onRetry: _retryLoading,
-            ),
-          );
-        }
-        if (!snapshot.hasData) {
-          return Scaffold(
-            appBar: const _SummaryAppBar(),
-            body: ErrorState(
-              message: 'Data estimasi harga tidak tersedia.',
-              onRetry: _retryLoading,
-            ),
-          );
-        }
-
-        return _LoadedCustomerOrderSummary(
-          submission: widget.submission,
-          summary: snapshot.data!,
-          dataSource: widget.dataSource,
-        );
-      },
+    final provider = context.watch<CustomerOrderSummaryProvider>();
+    if (provider.state == CustomerOrderSummaryState.loading) {
+      return const Scaffold(
+        appBar: _SummaryAppBar(),
+        body: LoadingState(message: 'Menghitung estimasi harga...'),
+      );
+    }
+    if (provider.state == CustomerOrderSummaryState.error ||
+        provider.summary == null) {
+      return Scaffold(
+        appBar: const _SummaryAppBar(),
+        body: ErrorState(
+          message: provider.error == null
+              ? 'Data estimasi harga tidak tersedia.'
+              : 'Gagal menyiapkan ringkasan harga: ${provider.error}',
+          onRetry: () => provider.load(widget.submission),
+        ),
+      );
+    }
+    return _LoadedCustomerOrderSummary(
+      submission: widget.submission,
+      summary: provider.summary!,
+      provider: provider,
     );
   }
 }
@@ -89,12 +69,12 @@ class _LoadedCustomerOrderSummary extends StatefulWidget {
   const _LoadedCustomerOrderSummary({
     required this.submission,
     required this.summary,
-    required this.dataSource,
+    required this.provider,
   });
 
   final OrderFormSubmission submission;
   final CustomerOrderPriceSummary summary;
-  final CustomerOrderSummaryDataSource dataSource;
+  final CustomerOrderSummaryProvider provider;
 
   @override
   State<_LoadedCustomerOrderSummary> createState() =>
@@ -103,10 +83,12 @@ class _LoadedCustomerOrderSummary extends StatefulWidget {
 
 class _LoadedCustomerOrderSummaryState
     extends State<_LoadedCustomerOrderSummary> {
-  bool _isSubmitting = false;
+  OrderFormSubmission get submission => widget.submission;
+  CustomerOrderPriceSummary get summary => widget.summary;
+  CustomerOrderSummaryProvider get provider => widget.provider;
 
   Future<void> _confirmOrder() async {
-    if (_isSubmitting) {
+    if (provider.isSubmitting) {
       return;
     }
 
@@ -114,9 +96,9 @@ class _LoadedCustomerOrderSummaryState
       context: context,
       title: 'Konfirmasi pesanan',
       message:
-          'Estimasi layanan ${Formatters.rupiah(widget.summary.estimasiHarga)}. '
+          'Estimasi layanan ${Formatters.rupiah(summary.estimasiHarga)}. '
           'Total maksimum termasuk biaya jarak '
-          '${Formatters.rupiah(widget.summary.totalMaksimal)}. '
+          '${Formatters.rupiah(summary.totalMaksimal)}. '
           'Biaya jarak final dihitung setelah mitra menerima pesanan.',
       confirmLabel: 'Ya, buat pesanan',
     );
@@ -124,9 +106,8 @@ class _LoadedCustomerOrderSummaryState
       return;
     }
 
-    setState(() => _isSubmitting = true);
     try {
-      final result = await widget.dataSource.submitOrder(widget.submission);
+      final result = await provider.submit(submission);
       if (!mounted) {
         return;
       }
@@ -145,16 +126,11 @@ class _LoadedCustomerOrderSummaryState
       if (mounted) {
         AppSnackBar.showError(context, 'Gagal membuat pesanan: $error');
       }
-    } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final submission = widget.submission;
     final service = submission.service;
 
     return Scaffold(
@@ -182,7 +158,7 @@ class _LoadedCustomerOrderSummaryState
                 ),
                 _SummaryRow(
                   label: 'Harga pokok',
-                  value: Formatters.rupiah(widget.summary.hargaPokok),
+                  value: Formatters.rupiah(summary.hargaPokok),
                 ),
               ],
             ),
@@ -200,7 +176,7 @@ class _LoadedCustomerOrderSummaryState
                     ),
                   _SummaryRow(
                     label: 'Total add-on',
-                    value: Formatters.rupiah(widget.summary.totalAddon),
+                    value: Formatters.rupiah(summary.totalAddon),
                   ),
                 ],
               ],
@@ -211,17 +187,17 @@ class _LoadedCustomerOrderSummaryState
               children: [
                 _SummaryRow(
                   label: 'Estimasi harga layanan',
-                  value: Formatters.rupiah(widget.summary.estimasiHarga),
+                  value: Formatters.rupiah(summary.estimasiHarga),
                   isEmphasized: true,
                 ),
                 _SummaryRow(
                   label: 'Batas maksimum biaya jarak',
-                  value: Formatters.rupiah(widget.summary.biayaJarakMaks),
+                  value: Formatters.rupiah(summary.biayaJarakMaks),
                 ),
                 const Divider(),
                 _SummaryRow(
                   label: 'Total maksimal',
-                  value: Formatters.rupiah(widget.summary.totalMaksimal),
+                  value: Formatters.rupiah(summary.totalMaksimal),
                   isEmphasized: true,
                 ),
               ],
@@ -256,8 +232,8 @@ class _LoadedCustomerOrderSummaryState
             label: 'Konfirmasi pesanan',
             icon: Icons.check_circle_outline,
             fullWidth: true,
-            isLoading: _isSubmitting,
-            onPressed: _isSubmitting ? null : _confirmOrder,
+            isLoading: provider.isSubmitting,
+            onPressed: provider.isSubmitting ? null : _confirmOrder,
           ),
         ),
       ),

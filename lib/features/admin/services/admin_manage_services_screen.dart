@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
@@ -16,6 +17,7 @@ import '../../../models/service_addon.dart';
 import '../provider/admin_manage_services_provider.dart';
 import 'admin_addon_form_sheet.dart';
 import 'admin_service_form_sheet.dart';
+import '../widgets/admin_navigation_drawer.dart';
 
 /// Screen 20 - Admin: Kelola Layanan & Tarif.
 ///
@@ -175,6 +177,9 @@ class _AdminManageServicesScreenState
             ],
           ),
         ),
+        drawer: const AdminNavigationDrawer(
+          currentRoute: AppRoutes.adminManageServices,
+        ),
         body: SafeArea(
           child: _buildBody(provider),
         ),
@@ -225,8 +230,8 @@ class _AdminManageServicesScreenState
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: const [
-            SizedBox(
-              height: 320,
+            AspectRatio(
+              aspectRatio: 1.2,
               child: EmptyState(
                 icon: Icons.cleaning_services_outlined,
                 title: 'Belum Ada Layanan',
@@ -257,8 +262,8 @@ class _AdminManageServicesScreenState
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           children: const [
-            SizedBox(
-              height: 320,
+            AspectRatio(
+              aspectRatio: 1.2,
               child: EmptyState(
                 icon: Icons.add_circle_outline,
                 title: 'Belum Ada Add-on',

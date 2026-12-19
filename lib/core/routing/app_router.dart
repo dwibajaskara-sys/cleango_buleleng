@@ -1,24 +1,14 @@
 import 'package:flutter/material.dart';
 
-import '../../features/customer/order/customer_order_form_data.dart';
-import '../../features/customer/order/customer_order_form_repository.dart';
 import '../../features/customer/order/customer_order_form_screen.dart';
-import '../../features/customer/order/customer_order_summary_repository.dart';
+import '../../features/customer/order/customer_order_form_data.dart';
 import '../../features/customer/order/customer_order_summary_screen.dart';
-import '../../features/customer/order/customer_order_timeline_repository.dart';
 import '../../features/customer/order/customer_order_timeline_screen.dart';
-import '../../features/customer/order/order_form_device_services.dart';
-import '../../features/customer/payment/customer_payment_proof_picker.dart';
-import '../../features/customer/payment/customer_payment_repository.dart';
 import '../../features/customer/payment/customer_payment_screen.dart';
-import '../../features/customer/rating/customer_rating_repository.dart';
 import '../../features/customer/rating/customer_rating_screen.dart';
 import '../../features/customer/home/customer_home_screen.dart';
 import '../../features/customer/home/customer_service_detail_screen.dart';
-import '../../features/customer/history/customer_order_history_repository.dart';
 import '../../features/customer/history/customer_order_history_screen.dart';
-import '../../features/customer/repository/customer_home_repository.dart';
-import '../../features/customer/repository/customer_service_detail_repository.dart';
 import '../../features/mitra/dashboard/mitra_dashboard_screen.dart';
 import '../../features/mitra/order/mitra_order_detail_screen.dart';
 import '../../features/mitra/work/mitra_work_screen.dart';
@@ -37,9 +27,6 @@ import '../../features/auth/screen/splash_screen.dart';
 import '../../models/profile.dart';
 import '../../models/order.dart';
 import '../../models/service.dart';
-import '../config/supabase_client.dart';
-import '../local_db/draft_dao.dart';
-import '../local_db/history_cache_dao.dart';
 import '../theme/app_spacing.dart';
 
 class AppRoutes {
@@ -89,9 +76,7 @@ class AppRouter {
     AppRoutes.profileSettings: (_) => const ProfilScreen(),
 
     // --- Pelanggan (Syaeful) ---
-    AppRoutes.customerHome: (_) => CustomerHomeScreen(
-      dataSource: CustomerHomeRepository(AppSupabase.client),
-    ),
+    AppRoutes.customerHome: (_) => const CustomerHomeScreen(),
     AppRoutes.serviceDetail: (context) {
       final service = ModalRoute.of(context)?.settings.arguments;
       if (service is! Service) {
@@ -104,10 +89,7 @@ class AppRouter {
         );
       }
 
-      return CustomerServiceDetailScreen(
-        service: service,
-        dataSource: CustomerServiceDetailRepository(AppSupabase.client),
-      );
+      return CustomerServiceDetailScreen(service: service);
     },
     AppRoutes.orderForm: (context) {
       final service = ModalRoute.of(context)?.settings.arguments;
@@ -121,13 +103,7 @@ class AppRouter {
         );
       }
 
-      return CustomerOrderFormScreen(
-        service: service,
-        dataSource: CustomerOrderFormRepository(AppSupabase.client, DraftDao()),
-        connectivitySource: ConnectivityPlusStatusSource(),
-        locationSource: GeolocatorCurrentLocationSource(),
-        photoSource: CameraOrderLocationPhotoSource(),
-      );
+      return CustomerOrderFormScreen(service: service);
     },
     AppRoutes.priceSummary: (context) {
       final submission = ModalRoute.of(context)?.settings.arguments;
@@ -141,13 +117,7 @@ class AppRouter {
         );
       }
 
-      return CustomerOrderSummaryScreen(
-        submission: submission,
-        dataSource: CustomerOrderSummaryRepository(
-          AppSupabase.client,
-          DraftDao(),
-        ),
-      );
+      return CustomerOrderSummaryScreen(submission: submission);
     },
     AppRoutes.orderTimeline: (context) {
       final order = ModalRoute.of(context)?.settings.arguments;
@@ -161,10 +131,7 @@ class AppRouter {
         );
       }
 
-      return CustomerOrderTimelineScreen(
-        order: order,
-        dataSource: CustomerOrderTimelineRepository(AppSupabase.client),
-      );
+      return CustomerOrderTimelineScreen(order: order);
     },
     AppRoutes.payment: (context) {
       final order = ModalRoute.of(context)?.settings.arguments;
@@ -178,11 +145,7 @@ class AppRouter {
         );
       }
 
-      return CustomerPaymentScreen(
-        order: order,
-        dataSource: CustomerPaymentRepository(AppSupabase.client),
-        proofPicker: ImagePickerCustomerPaymentProofPicker(),
-      );
+      return CustomerPaymentScreen(order: order);
     },
     AppRoutes.rating: (context) {
       final order = ModalRoute.of(context)?.settings.arguments;
@@ -196,21 +159,10 @@ class AppRouter {
         );
       }
 
-      return CustomerRatingScreen(
-        order: order,
-        dataSource: CustomerRatingRepository(AppSupabase.client),
-      );
+      return CustomerRatingScreen(order: order);
     },
     AppRoutes.customerHistory: (_) {
-      final connectivity = ConnectivityPlusStatusSource();
-      return CustomerOrderHistoryScreen(
-        dataSource: CustomerOrderHistoryRepository(
-          AppSupabase.client,
-          HistoryCacheDao(),
-          currentConnectivityStatus: connectivity.currentStatus,
-          connectivityChanges: connectivity.statusChanges,
-        ),
-      );
+      return const CustomerOrderHistoryScreen();
     },
 
     // --- Mitra & Admin (Rona) ---
@@ -239,11 +191,7 @@ class AppRouter {
   static Route<dynamic> onUnknownRoute(RouteSettings settings) {
     return MaterialPageRoute<void>(
       settings: settings,
-      builder: (_) => const AppRoutePlaceholder(
-        screenNumber: 2,
-        title: 'Login',
-        description: 'Halaman yang diminta tidak tersedia.',
-      ),
+      builder: (_) => const LoginScreen(),
     );
   }
 }

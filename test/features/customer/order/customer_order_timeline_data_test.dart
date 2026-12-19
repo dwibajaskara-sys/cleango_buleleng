@@ -1,10 +1,12 @@
 import 'package:cleango_buleleng/features/customer/order/customer_order_timeline_data.dart';
 import 'package:cleango_buleleng/features/customer/order/customer_order_timeline_screen.dart';
+import 'package:cleango_buleleng/features/customer/provider/customer_order_timeline_provider.dart';
 import 'package:cleango_buleleng/models/order.dart';
 import 'package:cleango_buleleng/models/order_status_history.dart';
 import 'package:cleango_buleleng/models/rating.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 void main() {
   testWidgets('renders the loaded customer order timeline', (tester) async {
@@ -12,11 +14,10 @@ void main() {
     final timeline = _timeline(order);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: CustomerOrderTimelineScreen(
-          order: order,
-          dataSource: _FakeTimelineDataSource(timeline),
-        ),
+      ChangeNotifierProvider(
+        create: (_) =>
+            CustomerOrderTimelineProvider(_FakeTimelineDataSource(timeline)),
+        child: MaterialApp(home: CustomerOrderTimelineScreen(order: order)),
       ),
     );
     await tester.pumpAndSettle();

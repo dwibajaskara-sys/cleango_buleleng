@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -10,91 +11,71 @@ import '../../../core/widgets/order_card.dart';
 import '../../../core/widgets/refresh_button.dart';
 import '../../../models/order.dart';
 import '../../../models/service.dart';
-import '../repository/customer_home_repository.dart';
+import 'customer_home_data.dart';
+import '../provider/customer_home_provider.dart';
+import '../widgets/customer_bottom_navigation.dart';
 
 class CustomerHomeScreen extends StatefulWidget {
-  const CustomerHomeScreen({super.key, required this.dataSource});
-
-  final CustomerHomeDataSource dataSource;
+  const CustomerHomeScreen({super.key});
 
   @override
   State<CustomerHomeScreen> createState() => _CustomerHomeScreenState();
 }
 
 class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
-  late Future<CustomerHomeData> _homeFuture;
+  late CustomerHomeProvider _provider;
 
   @override
   void initState() {
     super.initState();
-    _homeFuture = widget.dataSource.loadHome();
-  }
-
-  void _reload() {
-    setState(() {
-      _homeFuture = widget.dataSource.loadHome();
+    _provider = context.read<CustomerHomeProvider>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _provider.start();
     });
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<CustomerHomeData>(
-    future: _homeFuture,
-    builder: (context, snapshot) {
-      final isLoading = snapshot.connectionState == ConnectionState.waiting;
-      final Widget content;
-      if (isLoading) {
-        content = const LoadingState(message: 'Memuat layanan...');
-      } else if (snapshot.hasError) {
-        content = ErrorState(
-          message: 'Gagal memuat beranda: ${snapshot.error}',
-          onRetry: _reload,
-        );
-      } else if (!snapshot.hasData) {
-        content = ErrorState(
-          message: 'Data beranda tidak tersedia.',
-          onRetry: _reload,
-        );
-      } else {
-        content = _HomeContent(data: snapshot.data!);
-      }
+  void dispose() {
+    _provider.stopPolling();
+    super.dispose();
+  }
 
-      return Scaffold(
-        appBar: AppBar(
-          title: const Text('CleanGo'),
-          actions: [RefreshButton(onPressed: _reload, isLoading: isLoading)],
-        ),
-        body: SafeArea(child: content),
-        bottomNavigationBar: BottomNavigationBar(
-          currentIndex: 0,
-          onTap: (index) {
-            switch (index) {
-              case 1:
-                Navigator.pushNamed(context, AppRoutes.customerHistory);
-                break;
-              case 2:
-                Navigator.pushNamed(context, AppRoutes.profileSettings);
-                break;
-            }
-          },
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home),
-              label: 'Home',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.history),
-              label: 'Riwayat',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              label: 'Profil',
-            ),
-          ],
-        ),
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<CustomerHomeProvider>();
+    final Widget content;
+    if (provider.state == CustomerHomeState.loading) {
+      content = const LoadingState(message: 'Memuat layanan...');
+    } else if (provider.state == CustomerHomeState.error) {
+      content = ErrorState(
+        message: 'Gagal memuat beranda: ${provider.error}',
+        onRetry: provider.load,
       );
-    },
-  );
+    } else if (provider.data == null) {
+      content = ErrorState(
+        message: 'Data beranda tidak tersedia.',
+        onRetry: provider.load,
+      );
+    } else {
+      content = _HomeContent(data: provider.data!);
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('CleanGo'),
+        actions: [
+          RefreshButton(
+            onPressed: provider.refresh,
+            isLoading: provider.isRefreshing,
+          ),
+        ],
+      ),
+      body: SafeArea(child: content),
+      bottomNavigationBar: const CustomerBottomNavigation(
+        currentRoute: AppRoutes.customerHome,
+      ),
+    );
+  }
 }
 
 class _HomeContent extends StatelessWidget {

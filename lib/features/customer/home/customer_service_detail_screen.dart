@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/routing/app_router.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -9,17 +10,12 @@ import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/loading_state.dart';
 import '../../../models/service.dart';
 import '../../../models/service_addon.dart';
-import '../repository/customer_service_detail_repository.dart';
+import '../provider/customer_service_detail_provider.dart';
 
 class CustomerServiceDetailScreen extends StatefulWidget {
-  const CustomerServiceDetailScreen({
-    super.key,
-    required this.service,
-    required this.dataSource,
-  });
+  const CustomerServiceDetailScreen({super.key, required this.service});
 
   final Service service;
-  final CustomerServiceDetailDataSource dataSource;
 
   @override
   State<CustomerServiceDetailScreen> createState() =>
@@ -28,17 +24,11 @@ class CustomerServiceDetailScreen extends StatefulWidget {
 
 class _CustomerServiceDetailScreenState
     extends State<CustomerServiceDetailScreen> {
-  late Future<List<ServiceAddon>> _addonsFuture;
-
   @override
   void initState() {
     super.initState();
-    _addonsFuture = widget.dataSource.loadActiveAddons();
-  }
-
-  void _reloadAddons() {
-    setState(() {
-      _addonsFuture = widget.dataSource.loadActiveAddons();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<CustomerServiceDetailProvider>().loadAddons();
     });
   }
 
@@ -103,41 +93,8 @@ class _CustomerServiceDetailScreenState
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: AppSpacing.md),
-            FutureBuilder<List<ServiceAddon>>(
-              future: _addonsFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const LoadingState(message: 'Memuat add-on...');
-                }
-                if (snapshot.hasError) {
-                  return ErrorState(
-                    message: 'Gagal memuat add-on: ${snapshot.error}',
-                    onRetry: _reloadAddons,
-                  );
-                }
-                if (!snapshot.hasData) {
-                  return ErrorState(
-                    message: 'Data add-on tidak tersedia.',
-                    onRetry: _reloadAddons,
-                  );
-                }
-                if (snapshot.data!.isEmpty) {
-                  return const EmptyState(
-                    icon: Icons.add_circle_outline,
-                    title: 'Belum ada add-on',
-                    message: 'Saat ini tidak ada add-on yang tersedia.',
-                  );
-                }
-
-                return Column(
-                  children: [
-                    for (final addon in snapshot.data!) ...[
-                      _AddonCard(addon: addon),
-                      const SizedBox(height: AppSpacing.sm),
-                    ],
-                  ],
-                );
-              },
+            _AddonList(
+              provider: context.watch<CustomerServiceDetailProvider>(),
             ),
           ],
         ),
@@ -158,6 +115,40 @@ class _CustomerServiceDetailScreenState
           ),
         ),
       ),
+    );
+  }
+}
+
+class _AddonList extends StatelessWidget {
+  const _AddonList({required this.provider});
+
+  final CustomerServiceDetailProvider provider;
+
+  @override
+  Widget build(BuildContext context) {
+    if (provider.state == CustomerServiceDetailState.loading) {
+      return const LoadingState(message: 'Memuat add-on...');
+    }
+    if (provider.state == CustomerServiceDetailState.error) {
+      return ErrorState(
+        message: 'Gagal memuat add-on: ${provider.error}',
+        onRetry: provider.loadAddons,
+      );
+    }
+    if (provider.addons.isEmpty) {
+      return const EmptyState(
+        icon: Icons.add_circle_outline,
+        title: 'Belum ada add-on',
+        message: 'Saat ini tidak ada add-on yang tersedia.',
+      );
+    }
+    return Column(
+      children: [
+        for (final addon in provider.addons) ...[
+          _AddonCard(addon: addon),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+      ],
     );
   }
 }

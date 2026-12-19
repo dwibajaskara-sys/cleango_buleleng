@@ -9,7 +9,8 @@ import '../../../models/order.dart';
 import '../../../models/payment.dart';
 import 'customer_payment_data.dart';
 
-class CustomerPaymentRepository implements CustomerPaymentDataSource {
+class CustomerPaymentRepository
+    implements CustomerPaymentDataSource, PaymentConfirmationDataSource {
   CustomerPaymentRepository(this._client);
 
   static const _proofsBucket = 'payment-proofs';
@@ -136,12 +137,62 @@ class CustomerPaymentRepository implements CustomerPaymentDataSource {
     }
   }
 
+  @override
+  Future<Payment> confirmPayment({
+    required String paymentId,
+    required bool accept,
+    String? rejectionReason,
+  }) async {
+    _requireSignedInUser();
+    if (paymentId.trim().isEmpty) {
+      throw ArgumentError.value(paymentId, 'paymentId', 'Tidak boleh kosong.');
+    }
+
+    final params = <String, dynamic>{
+      'p_payment_id': paymentId,
+      'p_terima': accept,
+    };
+    final reason = rejectionReason?.trim();
+    if (!accept && reason != null && reason.isNotEmpty) {
+      params['p_alasan_tolak'] = reason;
+    }
+
+    final response = await _client.rpc('konfirmasi_pembayaran', params: params);
+    if (response is! Map) {
+      throw FormatException(
+        'RPC konfirmasi_pembayaran mengembalikan data yang tidak valid: '
+        '$response',
+      );
+    }
+    return Payment.fromJson(Map<String, dynamic>.from(response));
+  }
+
+  @override
+  Future<Uri> createPaymentProofSignedUrl(String storagePath) async {
+    _requireSignedInUser();
+    if (storagePath.trim().isEmpty) {
+      throw ArgumentError.value(
+        storagePath,
+        'storagePath',
+        'Path bukti pembayaran tidak boleh kosong.',
+      );
+    }
+    final signedUrl = await _client.storage
+        .from(_proofsBucket)
+        .createSignedUrl(storagePath, 300);
+    final uri = Uri.tryParse(signedUrl);
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      throw const FormatException(
+        'Supabase mengembalikan signed URL bukti pembayaran yang tidak valid.',
+      );
+    }
+    return uri;
+  }
+
   User _requireSignedInUser() {
     final user = _client.auth.currentUser;
     if (user == null) {
-      throw StateError(
-        'Sesi pelanggan tidak ditemukan. Silakan masuk kembali.',
-      );
+      throw StateError('Sesi login tidak ditemukan. Silakan masuk kembali.');
     }
     return user;
   }

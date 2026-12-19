@@ -15,8 +15,11 @@ import '../../../core/widgets/refresh_button.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../models/order.dart';
 import '../../../models/order_public.dart';
+import '../../../models/payment.dart';
+import '../../customer/provider/customer_payment_provider.dart';
 import '../provider/mitra_order_detail_provider.dart';
 import 'mitra_location_service.dart';
+import 'mitra_payment_proof_card.dart';
 
 /// Screen 15 - Detail Order Mitra.
 ///
@@ -49,21 +52,6 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
         provider.loadFromPublic(args);
       } else if (args is Order) {
         provider.loadFromOrder(args);
-      } else {
-        // Argumen tidak dikenal -> Provider tetap loading; Screen tampilkan
-        // ErrorState lewat build (lihat _hasInvalidArgument).
-        provider.loadFromPublic(
-          OrderPublic(
-            id: '',
-            kodeOrder: '',
-            serviceId: '',
-            kecamatan: '',
-            jarakPusatKm: 0,
-            jadwal: DateTime.now().toUtc(),
-            estimasiHarga: 0,
-            status: OrderStatus.menungguMitra,
-          ),
-        );
       }
     });
   }
@@ -127,7 +115,10 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
     final ok = await provider.tandaiSelesai();
     if (!mounted) return;
     if (ok) {
-      AppSnackBar.showSuccess(context, 'Pekerjaan selesai. Menunggu pembayaran.');
+      AppSnackBar.showSuccess(
+        context,
+        'Pekerjaan selesai. Menunggu pembayaran.',
+      );
     } else {
       AppSnackBar.showError(
         context,
@@ -151,6 +142,96 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
         provider.errorMessage ?? 'Gagal membatalkan order.',
       );
     }
+  }
+
+  Future<void> _onConfirmPayment(
+    Payment payment, {
+    required bool accept,
+  }) async {
+    final String? rejectionReason;
+    if (accept) {
+      rejectionReason = null;
+      final confirmed = await AppDialog.show(
+        context: context,
+        title: 'Konfirmasi Pembayaran',
+        message:
+            'Pastikan pembayaran ${Formatters.rupiah(payment.nominal)} '
+            'untuk order ini sudah diterima.',
+        confirmLabel: 'Konfirmasi',
+      );
+      if (!confirmed || !mounted) return;
+    } else {
+      rejectionReason = await _promptPaymentRejectionReason();
+      if (rejectionReason == null || !mounted) return;
+    }
+
+    final paymentProvider = context.read<CustomerPaymentProvider>();
+    try {
+      await paymentProvider.confirmPayment(
+        paymentId: payment.id,
+        accept: accept,
+        rejectionReason: rejectionReason,
+      );
+      if (!mounted) return;
+      AppSnackBar.showSuccess(
+        context,
+        accept
+            ? 'Pembayaran dikonfirmasi.'
+            : 'Pembayaran ditolak. Pelanggan dapat mengirim ulang pembayaran.',
+      );
+      await _onRefresh();
+    } catch (error) {
+      if (!mounted) return;
+      AppSnackBar.showError(
+        context,
+        paymentProvider.actionError?.toString() ??
+            'Konfirmasi pembayaran gagal: $error',
+      );
+    }
+  }
+
+  Future<String?> _promptPaymentRejectionReason() async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Tolak Pembayaran'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Alasan penolakan wajib diisi.'),
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: controller,
+              maxLines: 3,
+              maxLength: 200,
+              decoration: const InputDecoration(
+                hintText: 'Contoh: bukti transfer tidak sesuai',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Batal'),
+          ),
+          AppButton(
+            label: 'Tolak Pembayaran',
+            variant: AppButtonVariant.danger,
+            onPressed: () {
+              final reason = controller.text.trim();
+              if (reason.isNotEmpty) {
+                Navigator.of(dialogContext).pop(reason);
+              }
+            },
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
   }
 
   Future<String?> _promptAlasanBatal() async {
@@ -212,10 +293,8 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
   Future<void> _goToWorkPage() async {
     final order = context.read<MitraOrderDetailProvider>().order;
     if (order == null) return;
-    await Navigator.of(context).pushNamed(
-      AppRoutes.mitraWork,
-      arguments: order,
-    );
+    await Navigator.of(context)
+        .pushNamed(AppRoutes.mitraWork, arguments: order);
     if (!mounted) return;
     // Setelah kembali dari halaman kerja (T23), segarkan data.
     await _onRefresh();
@@ -224,10 +303,8 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
   Future<void> _goToAdditionalCost() async {
     final order = context.read<MitraOrderDetailProvider>().order;
     if (order == null) return;
-    await Navigator.of(context).pushNamed(
-      AppRoutes.additionalCost,
-      arguments: order,
-    );
+    await Navigator.of(context)
+        .pushNamed(AppRoutes.additionalCost, arguments: order);
     if (!mounted) return;
     await _onRefresh();
   }
@@ -235,6 +312,7 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<MitraOrderDetailProvider>();
+    final paymentConfirmation = context.watch<CustomerPaymentProvider>();
     final args = ModalRoute.of(context)?.settings.arguments;
     final hasValidArgs = args is OrderPublic || args is Order;
 
@@ -249,13 +327,14 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
         ],
       ),
       body: SafeArea(
-        child: _buildBody(provider, hasValidArgs),
+        child: _buildBody(provider, paymentConfirmation, hasValidArgs),
       ),
     );
   }
 
   Widget _buildBody(
     MitraOrderDetailProvider provider,
+    CustomerPaymentProvider paymentConfirmation,
     bool hasValidArgs,
   ) {
     if (!hasValidArgs) {
@@ -269,7 +348,8 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
     }
     if (provider.state == MitraOrderDetailViewState.error) {
       return ErrorState(
-        message: provider.errorMessage ??
+        message:
+            provider.errorMessage ??
             'Gagal memuat detail order. Periksa koneksi Anda.',
         onRetry: () => _onRefresh(),
       );
@@ -278,7 +358,7 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
       return _buildModeAmbil(provider);
     }
     if (provider.isModeKelola) {
-      return _buildModeKelola(provider);
+      return _buildModeKelola(provider, paymentConfirmation);
     }
     return const EmptyState(
       icon: Icons.inbox_outlined,
@@ -313,21 +393,14 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
-              Text(
-                serviceName,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+              Text(serviceName, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: AppSpacing.lg),
               _row(
                 Icons.calendar_today_outlined,
                 'Jadwal',
                 Formatters.dateTime(pub.jadwal),
               ),
-              _row(
-                Icons.location_on_outlined,
-                'Kecamatan',
-                pub.kecamatan,
-              ),
+              _row(Icons.location_on_outlined, 'Kecamatan', pub.kecamatan),
               _row(
                 Icons.route_outlined,
                 'Jarak dari titik pusat',
@@ -362,7 +435,10 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
   // =====================================================================
   // MODE B - Kelola Order
   // =====================================================================
-  Widget _buildModeKelola(MitraOrderDetailProvider provider) {
+  Widget _buildModeKelola(
+    MitraOrderDetailProvider provider,
+    CustomerPaymentProvider paymentConfirmation,
+  ) {
     final order = provider.order!;
     final serviceName = provider.serviceName ?? 'Layanan tidak tersedia';
     final kontak = provider.kontak;
@@ -388,32 +464,17 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
                 ],
               ),
               const SizedBox(height: AppSpacing.md),
-              Text(
-                serviceName,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
+              Text(serviceName, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: AppSpacing.lg),
               _row(
                 Icons.calendar_today_outlined,
                 'Jadwal',
                 Formatters.dateTime(order.jadwal),
               ),
-              _row(
-                Icons.location_on_outlined,
-                'Alamat',
-                order.alamat,
-              ),
-              _row(
-                Icons.map_outlined,
-                'Kecamatan',
-                order.kecamatan,
-              ),
+              _row(Icons.location_on_outlined, 'Alamat', order.alamat),
+              _row(Icons.map_outlined, 'Kecamatan', order.kecamatan),
               if (order.catatan != null && order.catatan!.trim().isNotEmpty)
-                _row(
-                  Icons.notes_outlined,
-                  'Catatan',
-                  order.catatan!,
-                ),
+                _row(Icons.notes_outlined, 'Catatan', order.catatan!),
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -471,10 +532,7 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
               provider.fotoSebelumSignedUrl != null ||
               provider.fotoSesudahSignedUrl != null) ...[
             _sectionTitle('Foto Order'),
-            _photoRow(
-              'Lokasi',
-              provider.fotoLokasiSignedUrl,
-            ),
+            _photoRow('Lokasi', provider.fotoLokasiSignedUrl),
             if (provider.fotoSebelumSignedUrl != null)
               _photoRow('Sebelum', provider.fotoSebelumSignedUrl),
             if (provider.fotoSesudahSignedUrl != null)
@@ -483,7 +541,7 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
           ],
 
           // Tombol aksi sesuai status
-          ..._buildActionButtons(provider, order),
+          ..._buildActionButtons(provider, paymentConfirmation, order),
 
           const SizedBox(height: AppSpacing.xl),
         ],
@@ -493,9 +551,12 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
 
   List<Widget> _buildActionButtons(
     MitraOrderDetailProvider provider,
+    CustomerPaymentProvider paymentConfirmation,
     Order order,
   ) {
     final busy = provider.isUpdatingStatus || provider.isCancelling;
+    final hasBeforePhoto = order.fotoSebelumUrl?.trim().isNotEmpty == true;
+    final hasAfterPhoto = order.fotoSesudahUrl?.trim().isNotEmpty == true;
     final buttons = <Widget>[];
 
     switch (order.status) {
@@ -520,7 +581,7 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
           ),
         );
         break;
-            case OrderStatus.menujuLokasi:
+      case OrderStatus.menujuLokasi:
         buttons.add(
           AppButton(
             label: 'Buka Halaman Kerja',
@@ -530,15 +591,23 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
           ),
         );
         buttons.add(const SizedBox(height: AppSpacing.md));
-        buttons.add(
-          AppButton(
-            label: 'Mulai Kerja',
-            icon: Icons.cleaning_services_outlined,
-            onPressed: busy ? null : _onMulaiKerja,
-            isLoading: provider.isUpdatingStatus,
-            fullWidth: true,
-          ),
-        );
+        if (!hasBeforePhoto) {
+          buttons.add(
+            _workflowHint(
+              'Unggah foto sebelum di Halaman Kerja untuk memulai pekerjaan.',
+            ),
+          );
+        } else {
+          buttons.add(
+            AppButton(
+              label: 'Mulai Kerja',
+              icon: Icons.cleaning_services_outlined,
+              onPressed: busy ? null : _onMulaiKerja,
+              isLoading: provider.isUpdatingStatus,
+              fullWidth: true,
+            ),
+          );
+        }
         buttons.add(const SizedBox(height: AppSpacing.md));
         buttons.add(
           AppButton(
@@ -572,31 +641,46 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
           );
         }
         buttons.add(const SizedBox(height: AppSpacing.md));
-        buttons.add(
-          AppButton(
-            label: 'Tandai Selesai',
-            icon: Icons.check_circle_outline,
-            onPressed: busy ? null : _onTandaiSelesai,
-            isLoading: provider.isUpdatingStatus,
-            fullWidth: true,
-          ),
-        );
+        if (!hasAfterPhoto) {
+          buttons.add(
+            _workflowHint(
+              'Unggah foto sesudah di Halaman Kerja sebelum menandai selesai.',
+            ),
+          );
+        } else if (order.persetujuanBiaya == FeeApproval.menunggu) {
+          buttons.add(
+            _workflowHint(
+              'Tunggu keputusan pelanggan atas biaya tambahan sebelum '
+              'menandai selesai.',
+            ),
+          );
+        } else {
+          buttons.add(
+            AppButton(
+              label: 'Tandai Selesai',
+              icon: Icons.check_circle_outline,
+              onPressed: busy ? null : _onTandaiSelesai,
+              isLoading: provider.isUpdatingStatus,
+              fullWidth: true,
+            ),
+          );
+        }
         break;
       case OrderStatus.menungguPembayaran:
-        buttons.add(
-          Text(
-            'Menunggu konfirmasi pembayaran. Fitur konfirmasi pembayaran '
-            'akan tersedia setelah modul pembayaran selesai.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        );
+        final payment = provider.payment;
+        if (payment == null) {
+          buttons.add(
+            const Text('Belum ada pembayaran yang dikirim pelanggan.'),
+          );
+        } else {
+          buttons.addAll(
+            _buildPaymentVerification(paymentConfirmation, payment),
+          );
+        }
         break;
       case OrderStatus.selesai:
         buttons.add(
-          Text(
-            'Order selesai.',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
+          Text('Order selesai.', style: Theme.of(context).textTheme.bodyMedium),
         );
         break;
       default:
@@ -613,31 +697,130 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
     return buttons;
   }
 
+  List<Widget> _buildPaymentVerification(
+    CustomerPaymentProvider confirmationProvider,
+    Payment payment,
+  ) {
+    final isPending = payment.status == PaymentStatus.menungguVerifikasi;
+    final hasProof = payment.buktiUrl?.trim().isNotEmpty == true;
+    final isCod = payment.metode == PaymentMethod.cod;
+    final canAccept = isCod || hasProof;
+    final statusLabel = switch (payment.status) {
+      PaymentStatus.menungguVerifikasi => 'Menunggu verifikasi',
+      PaymentStatus.lunas => 'Lunas',
+      PaymentStatus.ditolak => 'Ditolak',
+    };
+    final widgets = <Widget>[
+      _sectionTitle('Konfirmasi Pembayaran'),
+      _infoCard(
+        children: [
+          _row(
+            Icons.account_balance_wallet_outlined,
+            'Metode',
+            isCod ? 'Tunai (COD)' : 'Transfer',
+          ),
+          _row(
+            Icons.payments_outlined,
+            'Nominal',
+            Formatters.rupiah(payment.nominal),
+          ),
+          _row(Icons.fact_check_outlined, 'Status', statusLabel),
+          if (payment.alasanTolak case final reason?
+              when reason.trim().isNotEmpty)
+            _row(Icons.info_outline, 'Alasan penolakan', reason),
+        ],
+      ),
+    ];
+
+    if (!isCod && hasProof) {
+      widgets
+        ..add(const SizedBox(height: AppSpacing.md))
+        ..add(
+          MitraPaymentProofCard(
+            key: ValueKey(payment.buktiUrl),
+            storagePath: payment.buktiUrl!,
+          ),
+        );
+    } else if (!isCod && !hasProof && isPending) {
+      widgets
+        ..add(const SizedBox(height: AppSpacing.sm))
+        ..add(
+          _workflowHint(
+            'Bukti transfer belum tersedia. Muat ulang sebelum memverifikasi.',
+          ),
+        );
+    }
+
+    if (isPending) {
+      widgets
+        ..add(const SizedBox(height: AppSpacing.md))
+        ..add(
+          AppButton(
+            label: 'Konfirmasi Pembayaran',
+            icon: Icons.check_circle_outline,
+            fullWidth: true,
+            isLoading: confirmationProvider.isConfirming,
+            onPressed: confirmationProvider.isConfirming || !canAccept
+                ? null
+                : () => _onConfirmPayment(payment, accept: true),
+          ),
+        )
+        ..add(const SizedBox(height: AppSpacing.sm))
+        ..add(
+          AppButton(
+            label: 'Tolak Pembayaran',
+            variant: AppButtonVariant.danger,
+            fullWidth: true,
+            onPressed: confirmationProvider.isConfirming
+                ? null
+                : () => _onConfirmPayment(payment, accept: false),
+          ),
+        );
+    } else if (payment.status == PaymentStatus.lunas) {
+      widgets
+        ..add(const SizedBox(height: AppSpacing.sm))
+        ..add(
+          const Text(
+            'Pembayaran telah dikonfirmasi. Order dinyatakan selesai.',
+          ),
+        );
+    } else if (payment.status == PaymentStatus.ditolak) {
+      widgets
+        ..add(const SizedBox(height: AppSpacing.sm))
+        ..add(const Text('Menunggu pelanggan mengirim ulang pembayaran.'));
+    }
+    return widgets;
+  }
+
   // =====================================================================
   // Komponen kecil
   // =====================================================================
+  Widget _workflowHint(String message) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+    child: Text(
+      message,
+      style: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(color: AppColors.textSecondary),
+    ),
+  );
+
   Widget _sectionTitle(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-        child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-      );
+    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+  );
 
   Widget _infoCard({required List<Widget> children}) => Card(
-        margin: EdgeInsets.zero,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: children,
-          ),
-        ),
-      );
+    margin: EdgeInsets.zero,
+    child: Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    ),
+  );
 
-  Widget _row(
-    IconData icon,
-    String label,
-    String value, {
-    bool bold = false,
-  }) {
+  Widget _row(IconData icon, String label, String value, {bool bold = false}) {
     final style = bold
         ? Theme.of(context).textTheme.titleMedium
         : Theme.of(context).textTheme.bodyMedium;
@@ -678,26 +861,24 @@ class _MitraOrderDetailScreenState extends State<MitraOrderDetailScreen> {
           const SizedBox(height: AppSpacing.xs),
           ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.sm),
-            child: Image.network(
-              signedUrl,
-              height: 160,
-              width: double.infinity,
-              fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Container(
-                height: 160,
-                alignment: Alignment.center,
-                color: AppColors.surface,
-                child: const Text('Foto tidak dapat dimuat'),
-              ),
-              loadingBuilder: (context, child, progress) {
-                if (progress == null) return child;
-                return Container(
-                  height: 160,
-                  alignment: Alignment.center,
+            child: AspectRatio(
+              aspectRatio: 4 / 3,
+              child: Image.network(
+                signedUrl,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const ColoredBox(
                   color: AppColors.surface,
-                  child: const CircularProgressIndicator(),
-                );
-              },
+                  child: Center(child: Text('Foto tidak dapat dimuat')),
+                ),
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+                  return const ColoredBox(
+                    color: AppColors.surface,
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                },
+              ),
             ),
           ),
         ],

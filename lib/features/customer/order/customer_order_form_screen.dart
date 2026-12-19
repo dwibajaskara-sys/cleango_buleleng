@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/routing/app_router.dart';
@@ -22,23 +23,16 @@ import '../../../models/service.dart';
 import '../../../models/service_addon.dart';
 import 'customer_order_form_data.dart';
 import 'order_form_device_services.dart';
+import '../provider/customer_order_form_provider.dart';
 
 class CustomerOrderFormScreen extends StatefulWidget {
   const CustomerOrderFormScreen({
     super.key,
     required this.service,
-    required this.dataSource,
-    required this.connectivitySource,
-    required this.locationSource,
-    required this.photoSource,
     this.tileProvider,
   });
 
   final Service service;
-  final CustomerOrderFormDataSource dataSource;
-  final ConnectivityStatusSource connectivitySource;
-  final CurrentLocationSource locationSource;
-  final OrderLocationPhotoSource photoSource;
   final TileProvider? tileProvider;
 
   @override
@@ -47,81 +41,56 @@ class CustomerOrderFormScreen extends StatefulWidget {
 }
 
 class _CustomerOrderFormScreenState extends State<CustomerOrderFormScreen> {
-  late Future<CustomerOrderFormInitialData> _initialData;
-  StreamSubscription<bool>? _connectivitySubscription;
-  bool? _isOnline;
-  String? _connectivityError;
+  late CustomerOrderFormProvider _provider;
 
   @override
   void initState() {
     super.initState();
-    _loadInitialData();
-    _connectivitySubscription = widget.connectivitySource.statusChanges.listen(
-      _updateConnectivity,
-      onError: (Object error, StackTrace stackTrace) {
-        if (!mounted) {
-          return;
-        }
-        setState(() {
-          _connectivityError = 'Gagal memantau koneksi: $error';
-          _isOnline = null;
-        });
-      },
-    );
-    unawaited(_refreshConnectivity());
+    _provider = context.read<CustomerOrderFormProvider>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _provider.start(widget.service.id);
+    });
   }
 
   @override
   void dispose() {
-    unawaited(_connectivitySubscription?.cancel());
+    unawaited(_provider.stop());
     super.dispose();
   }
 
-  void _loadInitialData() {
-    _initialData = widget.dataSource.loadInitialData(widget.service.id);
-  }
-
-  void _retryLoading() {
-    setState(_loadInitialData);
-  }
-
-  Future<void> _refreshConnectivity() async {
-    try {
-      _updateConnectivity(await widget.connectivitySource.currentStatus());
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _connectivityError = 'Gagal memeriksa koneksi: $error';
-        _isOnline = null;
-      });
+  @override
+  Widget build(BuildContext context) {
+    final provider = context.watch<CustomerOrderFormProvider>();
+    final Widget content;
+    if (provider.isLoading && provider.initialData == null) {
+      content = const LoadingState(message: 'Memuat data form order...');
+    } else if (provider.initialData == null) {
+      content = ErrorState(
+        message: 'Gagal memuat data form order: ${provider.loadError}',
+        onRetry: () => provider.loadInitialData(widget.service.id),
+      );
+    } else {
+      return _LoadedCustomerOrderForm(
+        key: ValueKey(widget.service.id),
+        service: widget.service,
+        initialData: provider.initialData!,
+        provider: provider,
+        tileProvider: widget.tileProvider,
+      );
     }
-  }
 
-  void _updateConnectivity(bool isOnline) {
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _isOnline = isOnline;
-      _connectivityError = null;
-    });
-  }
-
-  Widget _buildLoadState(Widget content) {
     return Scaffold(
       appBar: const _OrderFormAppBar(),
       body: SafeArea(
         child: Column(
           children: [
-            if (_isOnline == false) const OfflineBanner(),
-            if (_connectivityError != null)
+            if (provider.isOnline == false) const OfflineBanner(),
+            if (provider.connectivityError != null)
               MaterialBanner(
-                content: Text(_connectivityError!),
+                content: Text(provider.connectivityError!),
                 actions: [
                   TextButton(
-                    onPressed: _refreshConnectivity,
+                    onPressed: provider.refreshConnectivity,
                     child: const Text('Coba lagi'),
                   ),
                 ],
@@ -132,65 +101,20 @@ class _CustomerOrderFormScreenState extends State<CustomerOrderFormScreen> {
       ),
     );
   }
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<CustomerOrderFormInitialData>(
-      future: _initialData,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return _buildLoadState(
-            const LoadingState(message: 'Memuat data form order...'),
-          );
-        }
-        if (snapshot.hasError) {
-          return _buildLoadState(
-            ErrorState(
-              message: 'Gagal memuat data form order: ${snapshot.error}',
-              onRetry: _retryLoading,
-            ),
-          );
-        }
-        if (!snapshot.hasData) {
-          return _buildLoadState(
-            ErrorState(
-              message: 'Data form order tidak tersedia.',
-              onRetry: _retryLoading,
-            ),
-          );
-        }
-
-        return _LoadedCustomerOrderForm(
-          service: widget.service,
-          initialData: snapshot.data!,
-          dataSource: widget.dataSource,
-          connectivitySource: widget.connectivitySource,
-          locationSource: widget.locationSource,
-          photoSource: widget.photoSource,
-          tileProvider: widget.tileProvider,
-        );
-      },
-    );
-  }
 }
 
 class _LoadedCustomerOrderForm extends StatefulWidget {
   const _LoadedCustomerOrderForm({
+    super.key,
     required this.service,
     required this.initialData,
-    required this.dataSource,
-    required this.connectivitySource,
-    required this.locationSource,
-    required this.photoSource,
+    required this.provider,
     required this.tileProvider,
   });
 
   final Service service;
   final CustomerOrderFormInitialData initialData;
-  final CustomerOrderFormDataSource dataSource;
-  final ConnectivityStatusSource connectivitySource;
-  final CurrentLocationSource locationSource;
-  final OrderLocationPhotoSource photoSource;
+  final CustomerOrderFormProvider provider;
   final TileProvider? tileProvider;
 
   @override
@@ -209,21 +133,10 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
   final Set<String> _selectedAddonIds = {};
   final Set<String> _obsoletePhotoPaths = {};
 
-  StreamSubscription<bool>? _connectivitySubscription;
-  Future<void> _draftSaveQueue = Future<void>.value();
   Timer? _draftSaveTimer;
   LatLng? _selectedPoint;
   DateTime? _schedule;
   String? _photoPath;
-  String? _draftError;
-  String? _photoError;
-  String? _locationError;
-  String? _connectivityError;
-  bool? _isOnline;
-  bool _isCapturingPhoto = false;
-  bool _isGettingLocation = false;
-  bool _isSubmitting = false;
-
   CustomerOrderFormSettings get _settings => widget.initialData.settings;
 
   @override
@@ -253,22 +166,15 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
         longitude <= 180) {
       _selectedPoint = LatLng(latitude, longitude);
     } else if (latitude != null || longitude != null) {
-      _locationError = 'Lokasi di draft tidak valid. Pilih pin lokasi lagi.';
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          widget.provider.setLocationError(
+            'Lokasi di draft tidak valid. Pilih pin lokasi lagi.',
+          );
+        }
+      });
     }
 
-    _connectivitySubscription = widget.connectivitySource.statusChanges.listen(
-      _updateConnectivity,
-      onError: (Object error, StackTrace stackTrace) {
-        if (!mounted) {
-          return;
-        }
-        setState(() {
-          _connectivityError = 'Gagal memantau koneksi: $error';
-          _isOnline = null;
-        });
-      },
-    );
-    unawaited(_refreshConnectivity());
     unawaited(_checkRestoredPhoto());
   }
 
@@ -278,37 +184,11 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
       _draftSaveTimer?.cancel();
       unawaited(_saveDraft(_buildDraft()));
     }
-    unawaited(_connectivitySubscription?.cancel());
     _addressController.dispose();
     _districtController.dispose();
     _noteController.dispose();
     _factorController.dispose();
     super.dispose();
-  }
-
-  Future<void> _refreshConnectivity() async {
-    try {
-      final isOnline = await widget.connectivitySource.currentStatus();
-      _updateConnectivity(isOnline);
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _connectivityError = 'Gagal memeriksa koneksi: $error';
-        _isOnline = null;
-      });
-    }
-  }
-
-  void _updateConnectivity(bool isOnline) {
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _isOnline = isOnline;
-      _connectivityError = null;
-    });
   }
 
   Future<void> _checkRestoredPhoto() async {
@@ -318,21 +198,21 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
     }
 
     try {
-      if (await widget.photoSource.exists(restoredPath) || !mounted) {
+      if (await widget.provider.photoExists(restoredPath) || !mounted) {
         return;
       }
       setState(() {
         _photoPath = null;
-        _photoError = 'Foto di draft tidak ditemukan. Silakan ambil ulang.';
       });
+      widget.provider.setPhotoError(
+        'Foto di draft tidak ditemukan. Silakan ambil ulang.',
+      );
       _scheduleDraftSave();
     } catch (error) {
       if (!mounted) {
         return;
       }
-      setState(() {
-        _photoError = 'Gagal memeriksa foto draft: $error';
-      });
+      widget.provider.setPhotoError('Gagal memeriksa foto draft: $error');
     }
   }
 
@@ -361,53 +241,34 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
   }
 
   Future<bool> _saveDraft(DraftOrder draft) async {
-    final save = _draftSaveQueue.then(
-      (_) => widget.dataSource.saveDraft(draft),
-    );
-    _draftSaveQueue = save.then<void>(
-      (_) {},
-      onError: (Object error, StackTrace stackTrace) {},
-    );
-    try {
-      await save;
-      if (!mounted) {
-        return false;
-      }
-      setState(() => _draftError = null);
-      for (final obsoletePath in _obsoletePhotoPaths.toList()) {
-        if (obsoletePath == draft.fotoLokasiPath) {
-          continue;
-        }
-        await widget.photoSource.delete(obsoletePath);
+    if (!await widget.provider.saveDraft(draft)) {
+      return false;
+    }
+    for (final obsoletePath in _obsoletePhotoPaths.toList()) {
+      if (obsoletePath == draft.fotoLokasiPath) continue;
+      try {
+        await widget.provider.deletePhoto(obsoletePath);
         _obsoletePhotoPaths.remove(obsoletePath);
-      }
-      return true;
-    } catch (error, stackTrace) {
-      if (!mounted) {
+      } catch (error, stackTrace) {
         FlutterError.reportError(
           FlutterErrorDetails(
             exception: error,
             stack: stackTrace,
             library: 'customer order form',
             context: ErrorDescription(
-              'while saving an order draft after the form was closed',
+              'while deleting an obsolete local order photo',
             ),
           ),
         );
-        return false;
       }
-      setState(() => _draftError = 'Gagal menyimpan draft: $error');
-      return false;
     }
+    return true;
   }
 
   Future<void> _capturePhoto() async {
-    setState(() {
-      _isCapturingPhoto = true;
-      _photoError = null;
-    });
+    widget.provider.clearPhotoError();
     try {
-      final capturedPath = await widget.photoSource.captureAndSave();
+      final capturedPath = await widget.provider.capturePhoto();
       if (!mounted || capturedPath == null) {
         return;
       }
@@ -417,25 +278,14 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
         _obsoletePhotoPaths.add(previousPath);
       }
       _scheduleDraftSave();
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() => _photoError = 'Gagal mengambil foto lokasi: $error');
-    } finally {
-      if (mounted) {
-        setState(() => _isCapturingPhoto = false);
-      }
+    } catch (_) {
+      // The provider exposes the photo-capture error.
     }
   }
 
   Future<void> _useCurrentLocation() async {
-    setState(() {
-      _isGettingLocation = true;
-      _locationError = null;
-    });
     try {
-      final position = await widget.locationSource.currentPosition();
+      final position = await widget.provider.currentPosition();
       if (!mounted) {
         return;
       }
@@ -448,15 +298,8 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
         return;
       }
       await _showLocationSettingsDialog(error.reason);
-    } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      setState(() => _locationError = 'Gagal mengambil lokasi: $error');
-    } finally {
-      if (mounted) {
-        setState(() => _isGettingLocation = false);
-      }
+    } catch (_) {
+      if (mounted) setState(() {});
     }
   }
 
@@ -497,16 +340,16 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
     }
 
     try {
-      final opened = await widget.locationSource.openSettings(target);
+      final opened = await widget.provider.openLocationSettings(target);
       if (!opened && mounted) {
-        setState(() {
-          _locationError = 'Pengaturan lokasi tidak dapat dibuka.';
-        });
+        widget.provider.setLocationError(
+          'Pengaturan lokasi tidak dapat dibuka.',
+        );
       }
     } catch (error) {
       if (mounted) {
-        setState(
-          () => _locationError = 'Gagal membuka pengaturan lokasi: $error',
+        widget.provider.setLocationError(
+          'Gagal membuka pengaturan lokasi: $error',
         );
       }
     }
@@ -515,8 +358,8 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
   void _selectMapPoint(LatLng point) {
     setState(() {
       _selectedPoint = point;
-      _locationError = null;
     });
+    widget.provider.setLocationError(null);
     _scheduleDraftSave();
   }
 
@@ -563,7 +406,7 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
   }
 
   Future<void> _continue() async {
-    if (_isOnline != true || _isSubmitting) {
+    if (widget.provider.isOnline != true || widget.provider.isSubmitting) {
       return;
     }
     final isValid = _formKey.currentState?.validate() ?? false;
@@ -573,35 +416,34 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
       return;
     }
     if (point == null) {
-      setState(() => _locationError = 'Tentukan pin lokasi pada peta.');
+      widget.provider.setLocationError('Tentukan pin lokasi pada peta.');
       return;
     }
     final distanceKm = _distanceFromCenter(point);
     if (distanceKm > _settings.maximumRadiusKm) {
-      setState(() {
-        _locationError =
-            'Lokasi di luar jangkauan layanan. Maksimal '
-            '${Formatters.distance(_settings.maximumRadiusKm)} dari titik pusat.';
-      });
+      widget.provider.setLocationError(
+        'Lokasi di luar jangkauan layanan. Maksimal '
+        '${Formatters.distance(_settings.maximumRadiusKm)} dari titik pusat.',
+      );
       return;
     }
     if (photoPath == null) {
-      setState(() => _photoError = 'Foto lokasi wajib diambil.');
+      widget.provider.setPhotoError('Foto lokasi wajib diambil.');
       return;
     }
     try {
-      if (!await widget.photoSource.exists(photoPath)) {
+      if (!await widget.provider.photoExists(photoPath)) {
         if (mounted) {
-          setState(() {
-            _photoPath = null;
-            _photoError = 'Foto lokasi tidak ditemukan. Silakan ambil ulang.';
-          });
+          setState(() => _photoPath = null);
+          widget.provider.setPhotoError(
+            'Foto lokasi tidak ditemukan. Silakan ambil ulang.',
+          );
         }
         return;
       }
-    } catch (error) {
+    } catch (_) {
       if (mounted) {
-        setState(() => _photoError = 'Gagal memeriksa foto lokasi: $error');
+        setState(() {});
       }
       return;
     }
@@ -611,7 +453,7 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
 
     final draft = _buildDraft();
     _draftSaveTimer?.cancel();
-    setState(() => _isSubmitting = true);
+    widget.provider.setSubmitting(true);
     try {
       if (!await _saveDraft(draft)) {
         return;
@@ -641,9 +483,7 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
         AppSnackBar.showError(context, 'Gagal melanjutkan order: $error');
       }
     } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
+      widget.provider.setSubmitting(false);
     }
   }
 
@@ -686,18 +526,19 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<CustomerOrderFormProvider>();
     return Scaffold(
       appBar: const _OrderFormAppBar(),
       body: SafeArea(
         child: Column(
           children: [
-            if (_isOnline == false) const OfflineBanner(),
-            if (_connectivityError != null)
+            if (provider.isOnline == false) const OfflineBanner(),
+            if (provider.connectivityError != null)
               MaterialBanner(
-                content: Text(_connectivityError!),
+                content: Text(provider.connectivityError!),
                 actions: [
                   TextButton(
-                    onPressed: _refreshConnectivity,
+                    onPressed: provider.refreshConnectivity,
                     child: const Text('Coba lagi'),
                   ),
                 ],
@@ -775,10 +616,10 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
                       _buildLocationPicker(context),
                       const SizedBox(height: AppSpacing.xl),
                       _buildPhotoPicker(context),
-                      if (_draftError != null) ...[
+                      if (provider.draftError != null) ...[
                         const SizedBox(height: AppSpacing.md),
                         Text(
-                          _draftError!,
+                          provider.draftError!,
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
                           ),
@@ -801,8 +642,8 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
             label: 'Lanjutkan',
             icon: Icons.arrow_forward,
             fullWidth: true,
-            isLoading: _isSubmitting,
-            onPressed: _isOnline == true ? _continue : null,
+            isLoading: provider.isSubmitting,
+            onPressed: provider.isOnline == true ? _continue : null,
           ),
         ),
       ),
@@ -940,7 +781,7 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
           label: 'Gunakan lokasi saya',
           variant: AppButtonVariant.secondary,
           icon: Icons.my_location,
-          isLoading: _isGettingLocation,
+          isLoading: widget.provider.isGettingLocation,
           onPressed: _useCurrentLocation,
         ),
         if (distanceKm != null) ...[
@@ -954,10 +795,10 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
             ),
           ),
         ],
-        if (_locationError != null || isOutsideRadius) ...[
+        if (widget.provider.locationError != null || isOutsideRadius) ...[
           const SizedBox(height: AppSpacing.xs),
           Text(
-            _locationError ??
+            widget.provider.locationError ??
                 'Lokasi di luar jangkauan layanan. Maksimal '
                     '${Formatters.distance(_settings.maximumRadiusKm)} dari titik pusat.',
             style: TextStyle(color: Theme.of(context).colorScheme.error),
@@ -984,13 +825,13 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
           label: photoPath == null ? 'Ambil foto lokasi' : 'Ambil ulang foto',
           variant: AppButtonVariant.secondary,
           icon: Icons.camera_alt_outlined,
-          isLoading: _isCapturingPhoto,
+          isLoading: widget.provider.isCapturingPhoto,
           onPressed: _capturePhoto,
         ),
-        if (_photoError != null) ...[
+        if (widget.provider.photoError != null) ...[
           const SizedBox(height: AppSpacing.xs),
           Text(
-            _photoError!,
+            widget.provider.photoError!,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         ],

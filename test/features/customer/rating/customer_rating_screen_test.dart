@@ -1,10 +1,13 @@
+import 'package:cleango_buleleng/core/routing/app_router.dart';
 import 'package:cleango_buleleng/features/customer/rating/customer_rating_data.dart';
 import 'package:cleango_buleleng/features/customer/rating/customer_rating_screen.dart';
+import 'package:cleango_buleleng/features/customer/provider/customer_rating_provider.dart';
 import 'package:cleango_buleleng/models/mitra_public.dart';
 import 'package:cleango_buleleng/models/order.dart';
 import 'package:cleango_buleleng/models/rating.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 class _FakeRatingDataSource implements CustomerRatingDataSource {
   _FakeRatingDataSource(this.data);
@@ -63,6 +66,10 @@ void main() {
     expect(dataSource.commentsSubmitted, ['Pelayanan baik']);
     expect(find.text('Rating terkirim'), findsOneWidget);
     expect(find.text('Kirim rating'), findsNothing);
+    await tester.ensureVisible(find.text('Lihat riwayat pesanan'));
+    await tester.tap(find.text('Lihat riwayat pesanan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Halaman riwayat'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -98,8 +105,15 @@ void main() {
   });
 }
 
-Widget _ratingApp(_FakeRatingDataSource dataSource) => MaterialApp(
-  home: CustomerRatingScreen(order: _order(), dataSource: dataSource),
+Widget _ratingApp(_FakeRatingDataSource dataSource) => ChangeNotifierProvider(
+  create: (_) => CustomerRatingProvider(dataSource),
+  child: MaterialApp(
+    routes: {
+      AppRoutes.customerHistory: (_) =>
+          const Scaffold(body: Text('Halaman riwayat')),
+    },
+    home: CustomerRatingScreen(order: _order()),
+  ),
 );
 
 CustomerRatingData _ratingData({Order? order, Rating? rating}) =>

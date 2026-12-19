@@ -564,24 +564,29 @@ class _RegisterMitraScreenState extends State<RegisterMitraScreen> {
         if (previewBytes != null)
           ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.sm),
-            child: Image.memory(
-              previewBytes,
-              height: 160,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const SizedBox(
-                height: 160,
-                child: Center(child: Icon(Icons.image_not_supported_outlined)),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Image.memory(
+                previewBytes,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const Center(
+                  child: Icon(Icons.image_not_supported_outlined),
+                ),
               ),
             ),
           )
         else
-          Container(
-            height: 96,
-            decoration: BoxDecoration(
-              border: Border.all(color: Theme.of(context).colorScheme.outline),
-              borderRadius: BorderRadius.circular(AppRadius.sm),
+          AspectRatio(
+            aspectRatio: 16 / 9,
+            child: Container(
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: const Center(child: Icon(Icons.add_a_photo_outlined)),
             ),
-            child: const Center(child: Icon(Icons.add_a_photo_outlined)),
           ),
         if (selectedFile != null) ...[
           const SizedBox(height: AppSpacing.xs),

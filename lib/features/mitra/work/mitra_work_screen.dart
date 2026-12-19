@@ -289,26 +289,24 @@ class _MitraWorkScreenState extends State<MitraWorkScreen> {
                 padding: const EdgeInsets.only(bottom: AppSpacing.md),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(AppRadius.sm),
-                  child: Image.network(
-                    signedUrl,
-                    height: 200,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      height: 200,
-                      alignment: Alignment.center,
-                      color: AppColors.surface,
-                      child: const Text('Foto tidak dapat dimuat'),
-                    ),
-                    loadingBuilder: (context, child, progress) {
-                      if (progress == null) return child;
-                      return Container(
-                        height: 200,
-                        alignment: Alignment.center,
+                  child: AspectRatio(
+                    aspectRatio: 4 / 3,
+                    child: Image.network(
+                      signedUrl,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const ColoredBox(
                         color: AppColors.surface,
-                        child: const CircularProgressIndicator(),
-                      );
-                    },
+                        child: Center(child: Text('Foto tidak dapat dimuat')),
+                      ),
+                      loadingBuilder: (context, child, progress) {
+                        if (progress == null) return child;
+                        return const ColoredBox(
+                          color: AppColors.surface,
+                          child: Center(child: CircularProgressIndicator()),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),

@@ -4,12 +4,14 @@ import 'package:cleango_buleleng/core/widgets/offline_banner.dart';
 import 'package:cleango_buleleng/features/customer/order/customer_order_form_data.dart';
 import 'package:cleango_buleleng/features/customer/order/customer_order_form_screen.dart';
 import 'package:cleango_buleleng/features/customer/order/order_form_device_services.dart';
+import 'package:cleango_buleleng/features/customer/provider/customer_order_form_provider.dart';
 import 'package:cleango_buleleng/models/draft_order.dart';
 import 'package:cleango_buleleng/models/service.dart';
 import 'package:cleango_buleleng/models/service_addon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 class _FakeDataSource implements CustomerOrderFormDataSource {
   _FakeDataSource(this.initialData);
@@ -120,15 +122,10 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: CustomerOrderFormScreen(
-          service: _service,
-          dataSource: dataSource,
-          connectivitySource: _FakeConnectivityStatusSource(false),
-          locationSource: _FakeLocationSource(),
-          photoSource: _FakePhotoSource(),
-          tileProvider: _MemoryTileProvider(),
-        ),
+      _formApp(
+        dataSource: dataSource,
+        connectivitySource: _FakeConnectivityStatusSource(false),
+        tileProvider: _MemoryTileProvider(),
       ),
     );
     await tester.pumpAndSettle();
@@ -145,14 +142,9 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      MaterialApp(
-        home: CustomerOrderFormScreen(
-          service: _service,
-          dataSource: _FailingDataSource(),
-          connectivitySource: _FakeConnectivityStatusSource(false),
-          locationSource: _FakeLocationSource(),
-          photoSource: _FakePhotoSource(),
-        ),
+      _formApp(
+        dataSource: _FailingDataSource(),
+        connectivitySource: _FakeConnectivityStatusSource(false),
       ),
     );
     await tester.pumpAndSettle();
@@ -187,22 +179,20 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: CustomerOrderFormScreen(
-          service: _service,
-          dataSource: dataSource,
-          connectivitySource: _FakeConnectivityStatusSource(true),
-          locationSource: _FakeLocationSource(),
-          photoSource: _FakePhotoSource(),
-          tileProvider: _MemoryTileProvider(),
-        ),
+      _formApp(
+        dataSource: dataSource,
+        connectivitySource: _FakeConnectivityStatusSource(true),
+        tileProvider: _MemoryTileProvider(),
       ),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Lanjutkan'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Lokasi di luar jangkauan layanan.'), findsOneWidget);
+    expect(
+      find.textContaining('Lokasi di luar jangkauan layanan.'),
+      findsOneWidget,
+    );
     expect(dataSource.savedDrafts, isEmpty);
   });
 
@@ -236,15 +226,10 @@ void main() {
     OrderFormSubmission? submission;
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: CustomerOrderFormScreen(
-          service: _service,
-          dataSource: dataSource,
-          connectivitySource: _FakeConnectivityStatusSource(true),
-          locationSource: _FakeLocationSource(),
-          photoSource: _FakePhotoSource(),
-          tileProvider: _MemoryTileProvider(),
-        ),
+      _formApp(
+        dataSource: dataSource,
+        connectivitySource: _FakeConnectivityStatusSource(true),
+        tileProvider: _MemoryTileProvider(),
         onGenerateRoute: (settings) {
           submission = settings.arguments as OrderFormSubmission;
           return MaterialPageRoute<void>(
@@ -284,3 +269,24 @@ void main() {
     expect(dataSource.savedDrafts.single.kecamatan, 'Buleleng');
   });
 }
+
+Widget _formApp({
+  required CustomerOrderFormDataSource dataSource,
+  required ConnectivityStatusSource connectivitySource,
+  TileProvider? tileProvider,
+  RouteFactory? onGenerateRoute,
+}) => ChangeNotifierProvider(
+  create: (_) => CustomerOrderFormProvider(
+    dataSource: dataSource,
+    connectivitySource: connectivitySource,
+    locationSource: _FakeLocationSource(),
+    photoSource: _FakePhotoSource(),
+  ),
+  child: MaterialApp(
+    home: CustomerOrderFormScreen(
+      service: _service,
+      tileProvider: tileProvider,
+    ),
+    onGenerateRoute: onGenerateRoute,
+  ),
+);

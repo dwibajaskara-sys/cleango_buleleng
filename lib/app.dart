@@ -30,6 +30,26 @@ import 'features/auth/provider/auth_provider.dart';
 import 'features/auth/provider/profile_provider.dart';
 import 'features/auth/repository/auth_repository.dart';
 import 'features/auth/repository/profile_repository.dart';
+import 'features/customer/provider/customer_home_provider.dart';
+import 'features/customer/provider/customer_order_form_provider.dart';
+import 'features/customer/provider/customer_order_history_provider.dart';
+import 'features/customer/provider/customer_order_summary_provider.dart';
+import 'features/customer/provider/customer_order_timeline_provider.dart';
+import 'features/customer/provider/customer_payment_provider.dart';
+import 'features/customer/provider/customer_rating_provider.dart';
+import 'features/customer/provider/customer_service_detail_provider.dart';
+import 'features/customer/repository/customer_home_repository.dart';
+import 'features/customer/order/customer_order_form_repository.dart';
+import 'features/customer/order/customer_order_summary_repository.dart';
+import 'features/customer/order/customer_order_timeline_repository.dart';
+import 'features/customer/order/order_form_device_services.dart';
+import 'features/customer/payment/customer_payment_proof_picker.dart';
+import 'features/customer/payment/customer_payment_repository.dart';
+import 'features/customer/rating/customer_rating_repository.dart';
+import 'features/customer/history/customer_order_history_repository.dart';
+import 'features/customer/repository/customer_service_detail_repository.dart';
+import 'core/local_db/draft_dao.dart';
+import 'core/local_db/history_cache_dao.dart';
 
 class CleanGoApp extends StatelessWidget {
   const CleanGoApp({super.key, this.showSupabaseConfigWarning = false});
@@ -48,6 +68,68 @@ class CleanGoApp extends StatelessWidget {
           create: (_) => ProfileProvider(ProfileRepository()),
         ),
         // --- Pelanggan (Syaeful) ---
+        ChangeNotifierProvider<CustomerHomeProvider>(
+          create: (_) => CustomerHomeProvider(
+            CustomerHomeRepository(AppSupabase.client),
+            requestNotificationPermission:
+                NotificationService.instance.requestPermission,
+            showNotification: NotificationService.instance.show,
+          ),
+        ),
+        ChangeNotifierProvider<CustomerServiceDetailProvider>(
+          create: (_) => CustomerServiceDetailProvider(
+            CustomerServiceDetailRepository(AppSupabase.client),
+          ),
+        ),
+        ChangeNotifierProvider<CustomerOrderFormProvider>(
+          create: (_) => CustomerOrderFormProvider(
+            dataSource: CustomerOrderFormRepository(
+              AppSupabase.client,
+              DraftDao(),
+            ),
+            connectivitySource: ConnectivityPlusStatusSource(),
+            locationSource: GeolocatorCurrentLocationSource(),
+            photoSource: CameraOrderLocationPhotoSource(),
+          ),
+        ),
+        ChangeNotifierProvider<CustomerOrderSummaryProvider>(
+          create: (_) => CustomerOrderSummaryProvider(
+            CustomerOrderSummaryRepository(AppSupabase.client, DraftDao()),
+          ),
+        ),
+        ChangeNotifierProvider<CustomerOrderTimelineProvider>(
+          create: (_) => CustomerOrderTimelineProvider(
+            CustomerOrderTimelineRepository(AppSupabase.client),
+          ),
+        ),
+        ChangeNotifierProvider<CustomerPaymentProvider>(
+          create: (_) {
+            final repository = CustomerPaymentRepository(AppSupabase.client);
+            return CustomerPaymentProvider(
+              dataSource: repository,
+              confirmationDataSource: repository,
+              proofPicker: ImagePickerCustomerPaymentProofPicker(),
+            );
+          },
+        ),
+        ChangeNotifierProvider<CustomerRatingProvider>(
+          create: (_) => CustomerRatingProvider(
+            CustomerRatingRepository(AppSupabase.client),
+          ),
+        ),
+        ChangeNotifierProvider<CustomerOrderHistoryProvider>(
+          create: (_) {
+            final connectivity = ConnectivityPlusStatusSource();
+            return CustomerOrderHistoryProvider(
+              CustomerOrderHistoryRepository(
+                AppSupabase.client,
+                HistoryCacheDao(),
+                currentConnectivityStatus: connectivity.currentStatus,
+                connectivityChanges: connectivity.statusChanges,
+              ),
+            );
+          },
+        ),
         // --- Mitra & Admin (Rona) ---
         ChangeNotifierProvider<MitraDashboardProvider>(
           create: (_) => MitraDashboardProvider(

@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../core/routing/app_router.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_button.dart';
@@ -12,17 +15,12 @@ import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/loading_state.dart';
 import '../../../models/order.dart';
 import '../../../models/rating.dart';
-import 'customer_rating_data.dart';
+import '../provider/customer_rating_provider.dart';
 
 class CustomerRatingScreen extends StatefulWidget {
-  const CustomerRatingScreen({
-    super.key,
-    required this.order,
-    required this.dataSource,
-  });
+  const CustomerRatingScreen({super.key, required this.order});
 
   final Order order;
-  final CustomerRatingDataSource dataSource;
 
   @override
   State<CustomerRatingScreen> createState() => _CustomerRatingScreenState();
@@ -30,28 +28,23 @@ class CustomerRatingScreen extends StatefulWidget {
 
 class _CustomerRatingScreenState extends State<CustomerRatingScreen> {
   final _commentController = TextEditingController();
-  CustomerRatingData? _ratingData;
-  Object? _loadError;
-  int? _selectedStars;
-  bool _isLoading = true;
-  bool _isFetching = false;
-  bool _isSubmitting = false;
+  late CustomerRatingProvider _provider;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadRating());
+    _provider = context.read<CustomerRatingProvider>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _provider.load(widget.order.id);
+    });
   }
 
   @override
   void didUpdateWidget(covariant CustomerRatingScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.order.id != widget.order.id) {
-      _ratingData = null;
-      _isLoading = true;
-      _selectedStars = null;
       _commentController.clear();
-      unawaited(_loadRating());
+      _provider.load(widget.order.id);
     }
   }
 
@@ -61,43 +54,10 @@ class _CustomerRatingScreenState extends State<CustomerRatingScreen> {
     super.dispose();
   }
 
-  Future<void> _loadRating() async {
-    if (_isFetching || _isSubmitting) {
-      return;
-    }
-    _isFetching = true;
-    if (mounted) {
-      setState(() {
-        _isLoading = _ratingData == null;
-        _loadError = null;
-      });
-    }
-
-    try {
-      final ratingData = await widget.dataSource.loadRating(widget.order.id);
-      if (mounted) {
-        setState(() {
-          _ratingData = ratingData;
-          _loadError = null;
-          _isLoading = false;
-        });
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          _loadError = error;
-          _isLoading = false;
-        });
-      }
-    } finally {
-      _isFetching = false;
-    }
-  }
-
   Future<void> _submitRating() async {
-    final data = _ratingData;
-    final stars = _selectedStars;
-    if (data == null || _isSubmitting) {
+    final data = _provider.data;
+    final stars = _provider.selectedStars;
+    if (data == null || _provider.isSubmitting) {
       return;
     }
     if (!data.canSubmitRating) {
@@ -125,71 +85,51 @@ class _CustomerRatingScreenState extends State<CustomerRatingScreen> {
       return;
     }
 
-    setState(() => _isSubmitting = true);
-    var shouldReload = false;
     try {
-      final rating = await widget.dataSource.submitRating(
-        data.order.id,
-        stars: stars,
-        comment: _commentController.text.trim().isEmpty
-            ? null
-            : _commentController.text.trim(),
-      );
+      await _provider.submit(_commentController.text);
       if (mounted) {
-        setState(() {
-          _ratingData = CustomerRatingData(
-            order: data.order,
-            rating: rating,
-            mitra: data.mitra,
-          );
-        });
         AppSnackBar.showSuccess(context, 'Rating berhasil dikirim.');
       }
     } catch (error) {
-      shouldReload = true;
       if (mounted) {
         AppSnackBar.showError(context, 'Gagal mengirim rating: $error');
       }
-    } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
-    }
-    if (mounted && shouldReload) {
-      await _loadRating();
+      if (mounted) await _provider.load(widget.order.id);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading && _ratingData == null) {
+    final provider = context.watch<CustomerRatingProvider>();
+    if (provider.isLoading && provider.data == null) {
       return const Scaffold(
         appBar: _RatingAppBar(),
         body: LoadingState(message: 'Memuat pesanan...'),
       );
     }
-    if (_ratingData == null) {
+    if (provider.data == null) {
       return Scaffold(
         appBar: const _RatingAppBar(),
         body: ErrorState(
-          message: 'Gagal memuat pesanan untuk diberi rating: $_loadError',
-          onRetry: () => unawaited(_loadRating()),
+          message:
+              'Gagal memuat pesanan untuk diberi rating: ${provider.loadError}',
+          onRetry: () => provider.load(widget.order.id),
         ),
       );
     }
 
-    final data = _ratingData!;
+    final data = provider.data!;
     return Scaffold(
       appBar: const _RatingAppBar(),
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
           _OrderRatingSummary(order: data.order, mitraName: data.mitra?.nama),
-          if (_loadError != null) ...[
+          if (provider.loadError != null) ...[
             const SizedBox(height: AppSpacing.md),
             _RefreshError(
-              error: _loadError!,
-              onRetry: () => unawaited(_loadRating()),
+              error: provider.loadError!,
+              onRetry: () => provider.load(widget.order.id),
             ),
           ],
           const SizedBox(height: AppSpacing.md),
@@ -197,14 +137,25 @@ class _CustomerRatingScreenState extends State<CustomerRatingScreen> {
             _SubmittedRatingCard(rating: data.rating!)
           else if (data.canSubmitRating)
             _RatingForm(
-              selectedStars: _selectedStars,
+              selectedStars: provider.selectedStars,
               commentController: _commentController,
-              isSubmitting: _isSubmitting,
-              onSelectStars: (stars) => setState(() => _selectedStars = stars),
+              isSubmitting: provider.isSubmitting,
+              onSelectStars: provider.setSelectedStars,
               onSubmit: _submitRating,
             )
           else
             const _RatingUnavailable(),
+          const SizedBox(height: AppSpacing.md),
+          AppButton(
+            label: 'Lihat riwayat pesanan',
+            variant: AppButtonVariant.text,
+            fullWidth: true,
+            icon: Icons.history,
+            onPressed: () {
+              Navigator.of(context)
+                  .pushReplacementNamed<void, void>(AppRoutes.customerHistory);
+            },
+          ),
         ],
       ),
     );
@@ -286,9 +237,9 @@ class _RatingForm extends StatelessWidget {
                         ? Icons.star
                         : Icons.star_border,
                     color: stars <= (selectedStars ?? 0)
-                        ? Colors.amber
+                        ? AppColors.statusWaiting
                         : Theme.of(context).colorScheme.onSurfaceVariant,
-                    size: 34,
+                    size: AppSpacing.xl,
                   ),
                 ),
             ],
@@ -344,7 +295,7 @@ class _SubmittedRatingCard extends StatelessWidget {
               for (var stars = 1; stars <= 5; stars++)
                 Icon(
                   stars <= rating.bintang ? Icons.star : Icons.star_border,
-                  color: Colors.amber,
+                  color: AppColors.statusWaiting,
                 ),
               const SizedBox(width: AppSpacing.sm),
               Text('${rating.bintang}/5'),

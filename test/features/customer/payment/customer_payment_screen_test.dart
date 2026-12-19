@@ -1,12 +1,14 @@
 import 'package:cleango_buleleng/features/customer/payment/customer_payment_data.dart';
 import 'package:cleango_buleleng/features/customer/payment/customer_payment_proof_picker.dart';
 import 'package:cleango_buleleng/features/customer/payment/customer_payment_screen.dart';
+import 'package:cleango_buleleng/features/customer/provider/customer_payment_provider.dart';
 import 'package:cleango_buleleng/models/mitra_public.dart';
 import 'package:cleango_buleleng/models/order.dart';
 import 'package:cleango_buleleng/models/payment.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:provider/provider.dart';
 
 class _FakePaymentDataSource implements CustomerPaymentDataSource {
   _FakePaymentDataSource(this.data);
@@ -45,6 +47,20 @@ class _FakePaymentProofPicker implements CustomerPaymentProofPicker {
     sources.add(source);
     return result;
   }
+}
+
+class _FakePaymentConfirmationDataSource
+    implements PaymentConfirmationDataSource {
+  @override
+  Future<Payment> confirmPayment({
+    required String paymentId,
+    required bool accept,
+    String? rejectionReason,
+  }) async => _payment();
+
+  @override
+  Future<Uri> createPaymentProofSignedUrl(String storagePath) async =>
+      Uri.parse('https://example.test/$storagePath');
 }
 
 void main() {
@@ -160,12 +176,13 @@ void main() {
 Widget _paymentApp(
   _FakePaymentDataSource dataSource, {
   CustomerPaymentProofPicker? picker,
-}) => MaterialApp(
-  home: CustomerPaymentScreen(
-    order: _order(),
+}) => ChangeNotifierProvider(
+  create: (_) => CustomerPaymentProvider(
     dataSource: dataSource,
+    confirmationDataSource: _FakePaymentConfirmationDataSource(),
     proofPicker: picker ?? _FakePaymentProofPicker(),
   ),
+  child: MaterialApp(home: CustomerPaymentScreen(order: _order())),
 );
 
 CustomerPaymentData _paymentData() =>

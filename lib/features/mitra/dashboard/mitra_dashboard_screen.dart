@@ -14,6 +14,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../models/order_public.dart';
 import '../provider/mitra_dashboard_provider.dart';
+import '../widgets/mitra_bottom_navigation.dart';
 
 /// Screen 14 - Dashboard Mitra.
 ///
@@ -91,7 +92,7 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
       confirmLabel: 'Lanjutkan',
     );
     if (!confirmed || !mounted) return;
-    Navigator.of(context).pushNamed(AppRoutes.registerMitra);
+    Navigator.of(context).pushNamed(AppRoutes.mitraResubmitDocuments);
   }
 
   @override
@@ -110,6 +111,9 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
       ),
       body: SafeArea(
         child: _buildBody(provider),
+      ),
+      bottomNavigationBar: const MitraBottomNavigation(
+        currentRoute: AppRoutes.mitraDashboard,
       ),
     );
   }

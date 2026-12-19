@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../models/mitra_document.dart';
 import '../repository/admin_verify_mitra_repository.dart';
+import '../verify_mitra/admin_verify_item.dart';
 
 /// Kondisi tampilan Screen 19.
 enum AdminVerifyMitraViewState { loading, error, data }
@@ -37,8 +38,6 @@ class AdminVerifyMitraProvider extends ChangeNotifier {
   String? get processingDocId => _processingDocId;
   String? get processingMitraId => _processingMitraId;
 
-  AdminVerifyMitraRepository get repository => _repository;
-
   /// Daftar item sesuai filter aktif (status dokumen).
   List<AdminVerifyItem> get items {
     final target = switch (_filter) {
@@ -56,6 +55,14 @@ class AdminVerifyMitraProvider extends ChangeNotifier {
       AdminVerifyFilter.rejected => MitraDocumentStatus.rejected,
     };
     return _allItems.where((i) => i.doc.status == target).length;
+  }
+
+  Future<({String? ktp, String? diri})> loadDocumentUrls(
+    MitraDocument doc,
+  ) async {
+    final ktp = await _repository.createDocSignedUrl(doc.fotoKtpUrl);
+    final diri = await _repository.createDocSignedUrl(doc.fotoDiriUrl);
+    return (ktp: ktp, diri: diri);
   }
 
   // ---------------------------------------------------------------------

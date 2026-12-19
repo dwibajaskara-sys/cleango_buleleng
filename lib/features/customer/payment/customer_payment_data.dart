@@ -41,3 +41,13 @@ abstract interface class CustomerPaymentDataSource {
     String? proofPath,
   });
 }
+
+abstract interface class PaymentConfirmationDataSource {
+  Future<Payment> confirmPayment({
+    required String paymentId,
+    required bool accept,
+    String? rejectionReason,
+  });
+
+  Future<Uri> createPaymentProofSignedUrl(String storagePath);
+}

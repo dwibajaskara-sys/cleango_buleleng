@@ -1,11 +1,13 @@
 import 'package:cleango_buleleng/features/customer/order/customer_order_form_data.dart';
 import 'package:cleango_buleleng/features/customer/order/customer_order_summary_data.dart';
 import 'package:cleango_buleleng/features/customer/order/customer_order_summary_screen.dart';
+import 'package:cleango_buleleng/features/customer/provider/customer_order_summary_provider.dart';
 import 'package:cleango_buleleng/models/order.dart';
 import 'package:cleango_buleleng/models/service.dart';
 import 'package:cleango_buleleng/models/service_addon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 class _FakeDataSource implements CustomerOrderSummaryDataSource {
   _FakeDataSource(this.order);
@@ -94,17 +96,17 @@ void main() {
     Order? timelineOrder;
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: CustomerOrderSummaryScreen(
-          submission: _submission,
-          dataSource: dataSource,
+      ChangeNotifierProvider(
+        create: (_) => CustomerOrderSummaryProvider(dataSource),
+        child: MaterialApp(
+          home: CustomerOrderSummaryScreen(submission: _submission),
+          onGenerateRoute: (settings) {
+            timelineOrder = settings.arguments as Order;
+            return MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(body: Text('Timeline order')),
+            );
+          },
         ),
-        onGenerateRoute: (settings) {
-          timelineOrder = settings.arguments as Order;
-          return MaterialPageRoute<void>(
-            builder: (_) => const Scaffold(body: Text('Timeline order')),
-          );
-        },
       ),
     );
     await tester.pumpAndSettle();

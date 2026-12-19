@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_dialog.dart';
 import '../../../core/widgets/app_snackbar.dart';
@@ -31,8 +32,7 @@ class MitraAdditionalCostScreen extends StatefulWidget {
       _MitraAdditionalCostScreenState();
 }
 
-class _MitraAdditionalCostScreenState
-    extends State<MitraAdditionalCostScreen> {
+class _MitraAdditionalCostScreenState extends State<MitraAdditionalCostScreen> {
   bool _initialized = false;
   final TextEditingController _nominalController = TextEditingController();
   final TextEditingController _alasanController = TextEditingController();
@@ -78,20 +78,18 @@ class _MitraAdditionalCostScreenState
     });
 
     final nominalText = _nominalController.text.trim();
-    final nominal = int.tryParse(nominalText);
-    if (nominalText.isEmpty) {
-      setState(() => _nominalError = 'Nominal wajib diisi.');
+    final maximum = provider.batasMaksimalRupiah;
+    final nominalValidationError = Validators.integerInRange(
+      nominalText,
+      minimum: 1,
+      maximum: maximum > 0 ? maximum : 1,
+    );
+    if (nominalValidationError != null) {
+      setState(() => _nominalError = nominalValidationError);
       return;
     }
-    if (nominal == null) {
-      setState(() => _nominalError = 'Masukkan angka yang valid.');
-      return;
-    }
-    if (nominal <= 0) {
-      setState(() => _nominalError = 'Nominal harus lebih dari 0.');
-      return;
-    }
-    if (nominal > provider.batasMaksimalRupiah) {
+    final nominal = int.parse(nominalText);
+    if (nominal > maximum) {
       setState(() {
         _nominalError =
             'Maksimal ${Formatters.rupiah(provider.batasMaksimalRupiah)} '
@@ -100,8 +98,9 @@ class _MitraAdditionalCostScreenState
       return;
     }
     final alasan = _alasanController.text.trim();
-    if (alasan.isEmpty) {
-      setState(() => _alasanError = 'Alasan wajib diisi.');
+    final reasonError = Validators.requiredField(alasan);
+    if (reasonError != null) {
+      setState(() => _alasanError = reasonError);
       return;
     }
 
@@ -146,16 +145,11 @@ class _MitraAdditionalCostScreenState
           ),
         ],
       ),
-      body: SafeArea(
-        child: _buildBody(provider, hasValidArgs),
-      ),
+      body: SafeArea(child: _buildBody(provider, hasValidArgs)),
     );
   }
 
-  Widget _buildBody(
-    MitraAdditionalCostProvider provider,
-    bool hasValidArgs,
-  ) {
+  Widget _buildBody(MitraAdditionalCostProvider provider, bool hasValidArgs) {
     if (!hasValidArgs) {
       return ErrorState(
         message: 'Data order tidak tersedia. Kembali ke detail order.',
@@ -167,7 +161,8 @@ class _MitraAdditionalCostScreenState
     }
     if (provider.state == MitraAdditionalCostViewState.error) {
       return ErrorState(
-        message: provider.errorMessage ??
+        message:
+            provider.errorMessage ??
             'Gagal memuat data biaya tambahan. Periksa koneksi Anda.',
         onRetry: _onRefresh,
       );
@@ -250,9 +245,8 @@ class _MitraAdditionalCostScreenState
           Expanded(
             child: Text(
               label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppColors.textSecondary,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: AppColors.textSecondary),
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -338,9 +332,8 @@ class _MitraAdditionalCostScreenState
           Text(
             'Maksimal ${Formatters.rupiah(provider.batasMaksimalRupiah)} '
             '(${provider.batasPersen}% dari estimasi).',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: AppColors.textSecondary,
-            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: AppSpacing.lg),
           AppTextField(
@@ -387,9 +380,8 @@ class _MitraAdditionalCostScreenState
       Expanded(
         child: Text(
           message,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.error,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.error),
         ),
       ),
     ],

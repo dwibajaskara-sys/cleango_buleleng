@@ -12,12 +12,7 @@ import '../repository/mitra_dashboard_repository.dart';
 enum MitraDashboardViewState { loading, error, data }
 
 /// Status verifikasi mitra untuk UI Dashboard.
-enum MitraVerificationState {
-  menunggu,
-  ditolak,
-  terverifikasi,
-  ditangguhkan,
-}
+enum MitraVerificationState { menunggu, ditolak, terverifikasi, ditangguhkan }
 
 /// Provider Dashboard Mitra (Screen 14).
 ///
@@ -43,6 +38,8 @@ class MitraDashboardProvider extends ChangeNotifier {
   Map<String, String> _serviceNames = const {};
   bool _isTogglingOnline = false;
   bool _isRefreshing = false;
+  bool _notificationPermissionAttempted = false;
+  bool _notificationPermissionInProgress = false;
   bool _disposed = false;
   Timer? _pollTimer;
   final Set<String> _notifiedOrderIds = <String>{};
@@ -91,6 +88,7 @@ class MitraDashboardProvider extends ChangeNotifier {
     _state = MitraDashboardViewState.loading;
     _errorMessage = null;
     _safeNotify();
+    unawaited(_requestNotificationPermissionIfNeeded());
 
     try {
       final profile = await _repository.fetchOwnProfile();
@@ -120,6 +118,23 @@ class MitraDashboardProvider extends ChangeNotifier {
       _state = MitraDashboardViewState.error;
     }
     _safeNotify();
+  }
+
+  Future<void> _requestNotificationPermissionIfNeeded() async {
+    if (_notificationService.permissionRequested ||
+        _notificationPermissionAttempted ||
+        _notificationPermissionInProgress) {
+      return;
+    }
+    _notificationPermissionAttempted = true;
+    _notificationPermissionInProgress = true;
+    try {
+      await _notificationService.requestPermission();
+    } catch (error, stackTrace) {
+      _reportNotificationError(error, stackTrace, 'Meminta izin notifikasi.');
+    } finally {
+      _notificationPermissionInProgress = false;
+    }
   }
 
   /// Refresh manual (pull-to-refresh / tombol refresh). Tidak menampilkan
@@ -242,9 +257,12 @@ class MitraDashboardProvider extends ChangeNotifier {
       if (_state == MitraDashboardViewState.data) {
         _safeNotify();
       }
-    } catch (_) {
-      // Polling gagal tidak mengubah state utama; cukup diam, siklus
-      // berikutnya mencoba lagi.
+    } catch (error, stackTrace) {
+      _reportNotificationError(
+        error,
+        stackTrace,
+        'Memuat order baru untuk notifikasi.',
+      );
     }
   }
 
@@ -253,14 +271,40 @@ class MitraDashboardProvider extends ChangeNotifier {
     for (final order in orders) {
       if (_notifiedOrderIds.contains(order.id)) continue;
       _notifiedOrderIds.add(order.id);
-      _notificationService.show(
-        AppNotificationPayload(
-          type: AppNotificationType.orderMasuk,
-          orderId: order.id,
-          kodeOrder: order.kodeOrder,
-        ),
+      unawaited(
+        _notificationService
+            .show(
+              AppNotificationPayload(
+                type: AppNotificationType.orderMasuk,
+                orderId: order.id,
+                kodeOrder: order.kodeOrder,
+              ),
+            )
+            .catchError((Object error, StackTrace stackTrace) {
+              _notifiedOrderIds.remove(order.id);
+              _reportNotificationError(
+                error,
+                stackTrace,
+                'Menampilkan notifikasi order baru.',
+              );
+            }),
       );
     }
+  }
+
+  void _reportNotificationError(
+    Object error,
+    StackTrace stackTrace,
+    String context,
+  ) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stackTrace,
+        library: 'Notifikasi CleanGo',
+        context: ErrorDescription(context),
+      ),
+    );
   }
 
   /// notifyListeners yang aman setelah dispose.

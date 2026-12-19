@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../models/mitra_document.dart';
 import '../../../models/profile.dart';
+import '../verify_mitra/admin_verify_item.dart';
 
 /// Error yang dilempar Repository agar Provider bisa menampilkan pesan
 /// berbahasa Indonesia di ErrorState / SnackBar.
@@ -13,10 +14,6 @@ class AdminVerifyMitraException implements Exception {
   @override
   String toString() => 'AdminVerifyMitraException: $message';
 }
-
-/// Gabungan dokumen + profil mitra untuk daftar verifikasi.
-/// Record Dart, bukan model baru di lib/models/ (models milik Ketua).
-typedef AdminVerifyItem = ({MitraDocument doc, Profile? mitra});
 
 /// Repository Admin: Verifikasi Mitra (Screen 19).
 ///
@@ -67,31 +64,34 @@ class AdminVerifyMitraRepository {
       );
       if (docs.isEmpty) return const [];
 
-      final mitraIds = <String>{};
+      // Rows are newest-first; retain only the latest submission for each
+      // mitra so older pending documents cannot be actioned.
+      final latestDocByMitra = <String, Map<String, dynamic>>{};
       for (final row in docs) {
-        final id = row['mitra_id'] as String?;
-        if (id != null && id.isNotEmpty) mitraIds.add(id);
+        final id = row['mitra_id'];
+        if (id is! String || id.isEmpty) {
+          throw const FormatException(
+            'Data pengajuan tidak memiliki ID mitra yang valid.',
+          );
+        }
+        latestDocByMitra.putIfAbsent(id, () => row);
       }
 
       final profileById = <String, Profile>{};
-      if (mitraIds.isNotEmpty) {
+      if (latestDocByMitra.isNotEmpty) {
         final profileRows = await _client
             .from('profiles')
             .select()
-            .inFilter('id', mitraIds.toList());
+            .inFilter('id', latestDocByMitra.keys.toList());
         for (final row in (profileRows as List)) {
           final map = Map<String, dynamic>.from(row as Map);
-          try {
-            final p = Profile.fromJson(map);
-            profileById[p.id] = p;
-          } on FormatException {
-            // Lewati profil yang datanya tidak valid; dokumen tetap tampil.
-          }
+          final profile = Profile.fromJson(map);
+          profileById[profile.id] = profile;
         }
       }
 
       final items = <AdminVerifyItem>[];
-      for (final row in docs) {
+      for (final row in latestDocByMitra.values) {
         final doc = MitraDocument.fromJson(row);
         items.add((doc: doc, mitra: profileById[doc.mitraId]));
       }
@@ -101,7 +101,9 @@ class AdminVerifyMitraRepository {
         e.message.isEmpty ? 'Gagal memuat data verifikasi mitra.' : e.message,
       );
     } on FormatException catch (e) {
-      throw AdminVerifyMitraException('Data verifikasi tidak valid: ${e.message}');
+      throw AdminVerifyMitraException(
+        'Data verifikasi tidak valid: ${e.message}',
+      );
     } catch (_) {
       throw const AdminVerifyMitraException(
         'Gagal memuat data verifikasi mitra. Periksa koneksi Anda.',

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/app_text_field.dart';
@@ -63,28 +64,26 @@ class _AdminServiceFormSheetState extends State<AdminServiceFormSheet> {
     final nama = _namaController.text.trim();
     final deskripsi = _deskripsiController.text.trim();
     final tarifText = _tarifController.text.trim();
-    final tarif = int.tryParse(tarifText);
 
-    if (nama.isEmpty) {
-      setState(() => _namaError = 'Nama layanan wajib diisi.');
+    final nameError = Validators.requiredField(nama);
+    if (nameError != null) {
+      setState(() => _namaError = nameError);
       return;
     }
     if (deskripsi.length > 300) {
       setState(() => _deskripsiError = 'Deskripsi maksimal 300 karakter.');
       return;
     }
-    if (tarifText.isEmpty) {
-      setState(() => _tarifError = 'Tarif dasar wajib diisi.');
+    final tarifError = Validators.integerInRange(
+      tarifText,
+      minimum: 0,
+      maximum: 999999999999,
+    );
+    if (tarifError != null) {
+      setState(() => _tarifError = tarifError);
       return;
     }
-    if (tarif == null) {
-      setState(() => _tarifError = 'Masukkan angka yang valid.');
-      return;
-    }
-    if (tarif < 0) {
-      setState(() => _tarifError = 'Tarif dasar tidak boleh negatif.');
-      return;
-    }
+    final tarif = int.parse(tarifText);
 
     final ok = widget.existing == null
         ? await provider.createService(
@@ -175,10 +174,7 @@ class _AdminServiceFormSheetState extends State<AdminServiceFormSheet> {
                   value: ServiceUnit.perOrder,
                   label: Text('Per Order'),
                 ),
-                ButtonSegment(
-                  value: ServiceUnit.perM2,
-                  label: Text('Per m²'),
-                ),
+                ButtonSegment(value: ServiceUnit.perM2, label: Text('Per m²')),
                 ButtonSegment(
                   value: ServiceUnit.perJam,
                   label: Text('Per Jam'),
@@ -197,12 +193,15 @@ class _AdminServiceFormSheetState extends State<AdminServiceFormSheet> {
                 'Layanan aktif tampil di katalog pelanggan.',
               ),
               value: _aktif,
-              onChanged:
-                  isSubmitting ? null : (v) => setState(() => _aktif = v),
+              onChanged: isSubmitting
+                  ? null
+                  : (v) => setState(() => _aktif = v),
             ),
             const SizedBox(height: AppSpacing.lg),
             AppButton(
-              label: widget.existing == null ? 'Simpan Layanan' : 'Simpan Perubahan',
+              label: widget.existing == null
+                  ? 'Simpan Layanan'
+                  : 'Simpan Perubahan',
               onPressed: isSubmitting ? null : _onSubmit,
               isLoading: isSubmitting,
               fullWidth: true,
@@ -226,9 +225,8 @@ class _AdminServiceFormSheetState extends State<AdminServiceFormSheet> {
         Expanded(
           child: Text(
             message,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.error,
-            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: Theme.of(context).colorScheme.error),
           ),
         ),
       ],

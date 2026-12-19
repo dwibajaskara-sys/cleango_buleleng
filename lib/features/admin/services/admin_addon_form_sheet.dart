@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/app_text_field.dart';
@@ -52,24 +53,22 @@ class _AdminAddonFormSheetState extends State<AdminAddonFormSheet> {
 
     final nama = _namaController.text.trim();
     final hargaText = _hargaController.text.trim();
-    final harga = int.tryParse(hargaText);
 
-    if (nama.isEmpty) {
-      setState(() => _namaError = 'Nama add-on wajib diisi.');
+    final nameError = Validators.requiredField(nama);
+    if (nameError != null) {
+      setState(() => _namaError = nameError);
       return;
     }
-    if (hargaText.isEmpty) {
-      setState(() => _hargaError = 'Harga wajib diisi.');
+    final hargaError = Validators.integerInRange(
+      hargaText,
+      minimum: 0,
+      maximum: 999999999999,
+    );
+    if (hargaError != null) {
+      setState(() => _hargaError = hargaError);
       return;
     }
-    if (harga == null) {
-      setState(() => _hargaError = 'Masukkan angka yang valid.');
-      return;
-    }
-    if (harga < 0) {
-      setState(() => _hargaError = 'Harga tidak boleh negatif.');
-      return;
-    }
+    final harga = int.parse(hargaText);
 
     final ok = widget.existing == null
         ? await provider.createAddon(nama: nama, harga: harga, aktif: _aktif)
@@ -137,16 +136,17 @@ class _AdminAddonFormSheetState extends State<AdminAddonFormSheet> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Aktif'),
-              subtitle: const Text(
-                'Add-on aktif tampil di pilihan pelanggan.',
-              ),
+              subtitle: const Text('Add-on aktif tampil di pilihan pelanggan.'),
               value: _aktif,
-              onChanged:
-                  isSubmitting ? null : (v) => setState(() => _aktif = v),
+              onChanged: isSubmitting
+                  ? null
+                  : (v) => setState(() => _aktif = v),
             ),
             const SizedBox(height: AppSpacing.lg),
             AppButton(
-              label: widget.existing == null ? 'Simpan Add-on' : 'Simpan Perubahan',
+              label: widget.existing == null
+                  ? 'Simpan Add-on'
+                  : 'Simpan Perubahan',
               onPressed: isSubmitting ? null : _onSubmit,
               isLoading: isSubmitting,
               fullWidth: true,
@@ -170,9 +170,8 @@ class _AdminAddonFormSheetState extends State<AdminAddonFormSheet> {
         Expanded(
           child: Text(
             message,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.error,
-            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: Theme.of(context).colorScheme.error),
           ),
         ),
       ],

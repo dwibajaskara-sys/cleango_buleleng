@@ -2,10 +2,12 @@ import 'package:cleango_buleleng/core/routing/app_router.dart';
 import 'package:cleango_buleleng/core/widgets/app_button.dart';
 import 'package:cleango_buleleng/features/customer/home/customer_service_detail_screen.dart';
 import 'package:cleango_buleleng/features/customer/repository/customer_service_detail_repository.dart';
+import 'package:cleango_buleleng/features/customer/provider/customer_service_detail_provider.dart';
 import 'package:cleango_buleleng/models/service.dart';
 import 'package:cleango_buleleng/models/service_addon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
 void main() {
   testWidgets('shows service details and active add-on prices', (tester) async {
@@ -13,11 +15,9 @@ void main() {
     final dataSource = _FakeServiceDetailDataSource(addons: [_addon()]);
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: CustomerServiceDetailScreen(
-          service: service,
-          dataSource: dataSource,
-        ),
+      ChangeNotifierProvider(
+        create: (_) => CustomerServiceDetailProvider(dataSource),
+        child: MaterialApp(home: CustomerServiceDetailScreen(service: service)),
       ),
     );
     await tester.pumpAndSettle();
@@ -33,20 +33,22 @@ void main() {
     final service = _service();
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: CustomerServiceDetailScreen(
-          service: service,
-          dataSource: _FakeServiceDetailDataSource(addons: const []),
+      ChangeNotifierProvider(
+        create: (_) => CustomerServiceDetailProvider(
+          _FakeServiceDetailDataSource(addons: const []),
         ),
-        onGenerateRoute: (settings) {
-          if (settings.name == AppRoutes.orderForm) {
-            final selectedService = settings.arguments! as Service;
-            return MaterialPageRoute<void>(
-              builder: (_) => Text('Form ${selectedService.nama}'),
-            );
-          }
-          return null;
-        },
+        child: MaterialApp(
+          home: CustomerServiceDetailScreen(service: service),
+          onGenerateRoute: (settings) {
+            if (settings.name == AppRoutes.orderForm) {
+              final selectedService = settings.arguments! as Service;
+              return MaterialPageRoute<void>(
+                builder: (_) => Text('Form ${selectedService.nama}'),
+              );
+            }
+            return null;
+          },
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -65,10 +67,10 @@ void main() {
     );
 
     await tester.pumpWidget(
-      MaterialApp(
-        home: CustomerServiceDetailScreen(
-          service: _service(),
-          dataSource: dataSource,
+      ChangeNotifierProvider(
+        create: (_) => CustomerServiceDetailProvider(dataSource),
+        child: MaterialApp(
+          home: CustomerServiceDetailScreen(service: _service()),
         ),
       ),
     );

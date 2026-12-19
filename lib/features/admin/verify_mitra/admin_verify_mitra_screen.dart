@@ -3,18 +3,21 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/utils/validators.dart';
+import '../../../core/routing/app_router.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_dialog.dart';
 import '../../../core/widgets/app_snackbar.dart';
-import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
+import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/loading_state.dart';
 import '../../../core/widgets/refresh_button.dart';
 import '../../../models/mitra_document.dart';
 import '../../../models/profile.dart';
 import '../provider/admin_verify_mitra_provider.dart';
-import '../repository/admin_verify_mitra_repository.dart';
+import '../widgets/admin_navigation_drawer.dart';
+import 'admin_verify_item.dart';
 
 /// Screen 19 - Admin: Verifikasi Mitra.
 ///
@@ -28,8 +31,7 @@ class AdminVerifyMitraScreen extends StatefulWidget {
   const AdminVerifyMitraScreen({super.key});
 
   @override
-  State<AdminVerifyMitraScreen> createState() =>
-      _AdminVerifyMitraScreenState();
+  State<AdminVerifyMitraScreen> createState() => _AdminVerifyMitraScreenState();
 }
 
 class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
@@ -95,42 +97,60 @@ class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
 
   Future<String?> _promptRejectReason() async {
     final controller = TextEditingController();
+    String? error;
     final result = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Tolak Dokumen'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Alasan penolakan wajib diisi dan akan ditampilkan '
-                'kepada mitra.'),
-            const SizedBox(height: AppSpacing.md),
-            TextField(
-              controller: controller,
-              maxLines: 3,
-              maxLength: 200,
-              decoration: const InputDecoration(
-                hintText: 'Contoh: foto KTP buram, data rekening tidak sesuai',
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Tolak Dokumen'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Alasan penolakan wajib diisi dan akan ditampilkan '
+                'kepada mitra.',
               ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: controller,
+                maxLines: 3,
+                maxLength: 200,
+                onChanged: (_) => setDialogState(() => error = null),
+                decoration: const InputDecoration(
+                  hintText:
+                      'Contoh: foto KTP buram, data rekening tidak sesuai',
+                ),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  error!,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(null),
+              child: const Text('Batal'),
+            ),
+            AppButton(
+              label: 'Tolak',
+              variant: AppButtonVariant.danger,
+              onPressed: () {
+                final text = controller.text.trim();
+                if (Validators.requiredField(text) != null) {
+                  setDialogState(() => error = 'Alasan penolakan wajib diisi.');
+                  return;
+                }
+                Navigator.of(dialogContext).pop(text);
+              },
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(null),
-            child: const Text('Batal'),
-          ),
-          AppButton(
-            label: 'Tolak',
-            variant: AppButtonVariant.danger,
-            onPressed: () {
-              final text = controller.text.trim();
-              if (text.isEmpty) return;
-              Navigator.of(dialogContext).pop(text);
-            },
-          ),
-        ],
       ),
     );
     controller.dispose();
@@ -196,9 +216,10 @@ class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: _buildBody(provider),
+      drawer: const AdminNavigationDrawer(
+        currentRoute: AppRoutes.adminVerifyMitra,
       ),
+      body: SafeArea(child: _buildBody(provider)),
     );
   }
 
@@ -208,7 +229,8 @@ class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
     }
     if (provider.state == AdminVerifyMitraViewState.error) {
       return ErrorState(
-        message: provider.errorMessage ??
+        message:
+            provider.errorMessage ??
             'Gagal memuat data verifikasi mitra. Periksa koneksi Anda.',
         onRetry: () => context.read<AdminVerifyMitraProvider>().load(),
       );
@@ -237,23 +259,11 @@ class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
       ),
       child: Row(
         children: [
-          _filterChip(
-            provider,
-            AdminVerifyFilter.menunggu,
-            'Menunggu',
-          ),
+          _filterChip(provider, AdminVerifyFilter.menunggu, 'Menunggu'),
           const SizedBox(width: AppSpacing.sm),
-          _filterChip(
-            provider,
-            AdminVerifyFilter.approved,
-            'Disetujui',
-          ),
+          _filterChip(provider, AdminVerifyFilter.approved, 'Disetujui'),
           const SizedBox(width: AppSpacing.sm),
-          _filterChip(
-            provider,
-            AdminVerifyFilter.rejected,
-            'Ditolak',
-          ),
+          _filterChip(provider, AdminVerifyFilter.rejected, 'Ditolak'),
         ],
       ),
     );
@@ -318,8 +328,8 @@ class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          SizedBox(
-            height: 320,
+          AspectRatio(
+            aspectRatio: 1.2,
             child: EmptyState(
               icon: Icons.inbox_outlined,
               title: _emptyTitle(provider.filter),
@@ -353,11 +363,14 @@ class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
       'Dokumen mitra yang ditolak akan tampil di sini.',
   };
 
-  Widget _buildItemCard(AdminVerifyMitraProvider provider, AdminVerifyItem item) {
+  Widget _buildItemCard(
+    AdminVerifyMitraProvider provider,
+    AdminVerifyItem item,
+  ) {
     final doc = item.doc;
     final mitra = item.mitra;
     final isProcessingDoc = provider.processingDocId == doc.id;
-        final isProcessingMitra =
+    final isProcessingMitra =
         mitra != null && provider.processingMitraId == mitra.id;
 
     return Card(
@@ -387,9 +400,8 @@ class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 'Diajukan ${Formatters.dateTime(doc.createdAt)}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: AppColors.textSecondary),
               ),
               if (mitra != null) ...[
                 const SizedBox(height: AppSpacing.xs),
@@ -406,9 +418,8 @@ class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
                 const SizedBox(height: AppSpacing.sm),
                 Text(
                   'Alasan ditolak: ${doc.catatanAdmin}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: AppColors.statusCancelled,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: AppColors.statusCancelled),
                 ),
               ],
               const SizedBox(height: AppSpacing.md),
@@ -445,8 +456,9 @@ class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
                   AppButton(
                     label: 'Aktifkan Mitra',
                     variant: AppButtonVariant.secondary,
-                    onPressed:
-                        isProcessingMitra ? null : () => _onActivate(mitra),
+                    onPressed: isProcessingMitra
+                        ? null
+                        : () => _onActivate(mitra),
                     isLoading: isProcessingMitra,
                     fullWidth: true,
                   )
@@ -454,8 +466,9 @@ class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
                   AppButton(
                     label: 'Tangguhkan Mitra',
                     variant: AppButtonVariant.text,
-                    onPressed:
-                        isProcessingMitra ? null : () => _onSuspend(mitra),
+                    onPressed: isProcessingMitra
+                        ? null
+                        : () => _onSuspend(mitra),
                     fullWidth: true,
                   ),
               ],
@@ -495,10 +508,8 @@ class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w600,
-        ),
+        style: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(color: color, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -511,21 +522,18 @@ class _AdminVerifyMitraScreenState extends State<AdminVerifyMitraScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (sheetContext) => _DetailSheet(
-        item: item,
-          repository: provider.repository,
-      ),
+      builder: (sheetContext) => _DetailSheet(item: item, provider: provider),
     );
   }
 }
 
 /// Bottom sheet detail dokumen. Memuat signed URL KTP & foto diri lewat
-/// Repository (bukan Supabase langsung dari widget).
+/// Provider.
 class _DetailSheet extends StatefulWidget {
-  const _DetailSheet({required this.item, required this.repository});
+  const _DetailSheet({required this.item, required this.provider});
 
   final AdminVerifyItem item;
-  final AdminVerifyMitraRepository repository;
+  final AdminVerifyMitraProvider provider;
 
   @override
   State<_DetailSheet> createState() => _DetailSheetState();
@@ -549,13 +557,11 @@ class _DetailSheetState extends State<_DetailSheet> {
       _error = null;
     });
     try {
-      final doc = widget.item.doc;
-      final ktp = await widget.repository.createDocSignedUrl(doc.fotoKtpUrl);
-      final diri = await widget.repository.createDocSignedUrl(doc.fotoDiriUrl);
+      final urls = await widget.provider.loadDocumentUrls(widget.item.doc);
       if (!mounted) return;
       setState(() {
-        _ktpUrl = ktp;
-        _diriUrl = diri;
+        _ktpUrl = urls.ktp;
+        _diriUrl = urls.diri;
         _loading = false;
       });
     } catch (e) {
@@ -611,12 +617,7 @@ class _DetailSheetState extends State<_DetailSheet> {
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (_error != null)
-              Text(
-                _error!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.error,
-                ),
-              )
+              ErrorState(message: _error!, onRetry: _load)
             else ...[
               Text('Foto KTP', style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: AppSpacing.xs),
@@ -638,16 +639,16 @@ class _DetailSheetState extends State<_DetailSheet> {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: 110,
+        Expanded(
+          flex: 2,
           child: Text(
             label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: AppColors.textSecondary,
-            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: AppColors.textSecondary),
           ),
         ),
         Expanded(
+          flex: 3,
           child: Text(value, style: Theme.of(context).textTheme.bodyMedium),
         ),
       ],
@@ -656,38 +657,38 @@ class _DetailSheetState extends State<_DetailSheet> {
 
   Widget _docImage(String? url) {
     if (url == null) {
-      return Container(
-        height: 180,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
+      return AspectRatio(
+        aspectRatio: 4 / 3,
+        child: Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
+          child: const Text('Dokumen tidak tersedia'),
         ),
-        child: const Text('Dokumen tidak tersedia'),
       );
     }
     return ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: Image.network(
-        url,
-        height: 180,
-        width: double.infinity,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => Container(
-          height: 180,
-          alignment: Alignment.center,
-          color: AppColors.surface,
-          child: const Text('Dokumen tidak dapat dimuat'),
-        ),
-        loadingBuilder: (context, child, progress) {
-          if (progress == null) return child;
-          return Container(
-            height: 180,
-            alignment: Alignment.center,
+      child: AspectRatio(
+        aspectRatio: 4 / 3,
+        child: Image.network(
+          url,
+          width: double.infinity,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => ColoredBox(
             color: AppColors.surface,
-            child: const CircularProgressIndicator(),
-          );
-        },
+            child: const Center(child: Text('Dokumen tidak dapat dimuat')),
+          ),
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) return child;
+            return const ColoredBox(
+              color: AppColors.surface,
+              child: Center(child: CircularProgressIndicator()),
+            );
+          },
+        ),
       ),
     );
   }

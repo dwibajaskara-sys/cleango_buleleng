@@ -17,6 +17,9 @@ import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/loading_state.dart';
 import '../../../core/widgets/role_badge.dart';
 import '../../../models/profile.dart';
+import '../../admin/widgets/admin_navigation_drawer.dart';
+import '../../customer/widgets/customer_bottom_navigation.dart';
+import '../../mitra/widgets/mitra_bottom_navigation.dart';
 import '../provider/profile_provider.dart';
 import 'profile_avatar_picker.dart';
 
@@ -317,15 +320,31 @@ class _ProfilScreenState extends State<ProfilScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<ProfileProvider>();
     final profile = provider.profile;
+    final role = profile?.role;
+    final drawer = role == ProfileRole.admin
+        ? const AdminNavigationDrawer(currentRoute: AppRoutes.profileSettings)
+        : null;
+    final bottomNavigationBar = switch (role) {
+      ProfileRole.pelanggan => const CustomerBottomNavigation(
+        currentRoute: AppRoutes.profileSettings,
+      ),
+      ProfileRole.mitra => const MitraBottomNavigation(
+        currentRoute: AppRoutes.profileSettings,
+      ),
+      _ => null,
+    };
     if (_loadingProfile && profile == null) {
-      return const Scaffold(
-        appBar: _ProfileAppBar(),
-        body: LoadingState(message: 'Memuat profil...'),
+      return Scaffold(
+        appBar: AppBar(title: const Text('Profil & Pengaturan')),
+        drawer: drawer,
+        body: const LoadingState(message: 'Memuat profil...'),
+        bottomNavigationBar: bottomNavigationBar,
       );
     }
     if (profile == null) {
       return Scaffold(
-        appBar: const _ProfileAppBar(),
+        appBar: AppBar(title: const Text('Profil & Pengaturan')),
+        drawer: drawer,
         body: ErrorState(
           message:
               _loadError ??
@@ -333,6 +352,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
               'Data profil tidak ditemukan. Silakan coba lagi.',
           onRetry: _loadProfile,
         ),
+        bottomNavigationBar: bottomNavigationBar,
       );
     }
 
@@ -349,6 +369,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
           ),
         ],
       ),
+      drawer: drawer,
       body: SafeArea(
         child: Form(
           key: _formKey,
@@ -371,7 +392,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
                           _avatarPreview == null &&
                               _avatarPath == null &&
                               provider.avatarUrl == null
-                          ? const Icon(Icons.person_outline, size: 40)
+                          ? const Icon(
+                              Icons.person_outline,
+                              size: AppSpacing.minTouchTarget,
+                            )
                           : null,
                     ),
                     const SizedBox(height: AppSpacing.sm),
@@ -533,6 +557,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
           ),
         ),
       ),
+      bottomNavigationBar: bottomNavigationBar,
     );
   }
 
@@ -547,17 +572,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
       ],
     ),
   );
-}
-
-class _ProfileAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _ProfileAppBar();
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-
-  @override
-  Widget build(BuildContext context) =>
-      AppBar(title: const Text('Profil & Pengaturan'));
 }
 
 class _TermsAndPrivacy extends StatelessWidget {
