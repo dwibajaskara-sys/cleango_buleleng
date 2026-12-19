@@ -32,6 +32,14 @@ class _FakeAuthDataSource implements AuthDataSource {
     }
     return session;
   }
+
+  @override
+  Future<Session?> signUpPelanggan({
+    required String nama,
+    required String noHp,
+    required String email,
+    required String password,
+  }) async => session;
 }
 
 Session _session() => Session(

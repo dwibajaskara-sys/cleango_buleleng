@@ -34,6 +34,19 @@ class _FakeAuthDataSource implements AuthDataSource {
   }
 
   @override
+  Future<Session?> signUpPelanggan({
+    required String nama,
+    required String noHp,
+    required String email,
+    required String password,
+  }) async {
+    if (failure case final exception?) {
+      throw exception;
+    }
+    return session;
+  }
+
+  @override
   Future<Profile?> getProfile(String uid) async {
     requestedUid = uid;
     if (failure case final exception?) {

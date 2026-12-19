@@ -8,6 +8,13 @@ abstract interface class AuthDataSource {
 
   Future<Session?> signInWithPassword(String email, String password);
 
+  Future<Session?> signUpPelanggan({
+    required String nama,
+    required String noHp,
+    required String email,
+    required String password,
+  });
+
   Future<Profile?> getProfile(String uid);
 }
 
@@ -29,6 +36,21 @@ class AuthRepository implements AuthDataSource {
     final response = await _client.auth.signInWithPassword(
       email: email,
       password: password,
+    );
+    return response.session;
+  }
+
+  @override
+  Future<Session?> signUpPelanggan({
+    required String nama,
+    required String noHp,
+    required String email,
+    required String password,
+  }) async {
+    final response = await _client.auth.signUp(
+      email: email,
+      password: password,
+      data: {'role': 'pelanggan', 'nama': nama, 'no_hp': noHp},
     );
     return response.session;
   }

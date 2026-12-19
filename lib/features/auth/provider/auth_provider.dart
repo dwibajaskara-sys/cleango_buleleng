@@ -90,13 +90,83 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> registerPelanggan({
+    required String nama,
+    required String noHp,
+    required String email,
+    required String password,
+  }) async {
+    loading = true;
+    error = null;
+    profile = null;
+    isAuthenticated = false;
+    notifyListeners();
+
+    try {
+      final session = await _repository.signUpPelanggan(
+        nama: nama.trim(),
+        noHp: noHp.trim(),
+        email: email.trim(),
+        password: password,
+      );
+      if (session == null) {
+        error = 'Pendaftaran berhasil, tetapi sesi belum aktif. Silakan masuk.';
+        return false;
+      }
+
+      final registeredProfile = await _repository.getProfile(session.user.id);
+      if (registeredProfile == null) {
+        error =
+            'Profil belum tersedia. Silakan masuk kembali atau hubungi admin.';
+        return false;
+      }
+      if (registeredProfile.role != ProfileRole.pelanggan) {
+        error = 'Peran akun tidak sesuai. Silakan hubungi admin.';
+        return false;
+      }
+
+      profile = registeredProfile;
+      isAuthenticated = true;
+      return true;
+    } on AuthRetryableFetchException {
+      error = _connectionError;
+      return false;
+    } on AuthException catch (exception) {
+      error = _authErrorMessage(exception, isRegistration: true);
+      return false;
+    } on PostgrestException {
+      error = 'Profil akun gagal dimuat. Periksa koneksi, lalu coba lagi.';
+      return false;
+    } on FormatException {
+      error = 'Peran akun tidak dikenal. Silakan hubungi admin.';
+      return false;
+    } on StateError {
+      error = 'Layanan pendaftaran belum siap. Silakan coba lagi.';
+      return false;
+    } on Exception {
+      error = _connectionError;
+      return false;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
   static const _sessionCheckError =
       'Tidak dapat memeriksa sesi. Periksa koneksi internet, lalu coba lagi.';
   static const _connectionError =
       'Tidak dapat terhubung. Periksa koneksi internet, lalu coba lagi.';
 
-  String _authErrorMessage(AuthException exception) {
+  String _authErrorMessage(
+    AuthException exception, {
+    bool isRegistration = false,
+  }) {
     switch (exception.code) {
+      case 'user_already_exists':
+      case 'email_exists':
+        return 'Email sudah terdaftar. Silakan masuk atau gunakan email lain.';
+      case 'weak_password':
+        return 'Kata sandi belum memenuhi ketentuan.';
       case 'invalid_credentials':
         return 'Email atau kata sandi salah. Periksa kembali lalu coba lagi.';
       case 'email_not_confirmed':
@@ -109,14 +179,18 @@ class AuthProvider extends ChangeNotifier {
       case 'session_not_found':
         return 'Sesi tidak valid. Silakan masuk kembali.';
     }
-
     if (exception.statusCode == '400') {
+      if (isRegistration) {
+        return 'Data pendaftaran tidak dapat diproses. Periksa kembali isian Anda.';
+      }
       return 'Email atau kata sandi salah. Periksa kembali lalu coba lagi.';
     }
     if (exception.statusCode == '429') {
       return 'Terlalu banyak percobaan. Silakan coba beberapa saat lagi.';
     }
-    return 'Login gagal. Periksa data Anda dan coba lagi.';
+    return isRegistration
+        ? 'Pendaftaran gagal. Periksa data Anda dan coba lagi.'
+        : 'Login gagal. Periksa data Anda dan coba lagi.';
   }
 
   void _clearSession() {
