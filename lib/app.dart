@@ -7,7 +7,9 @@ import 'core/theme/app_spacing.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_typography.dart';
 import 'features/auth/provider/auth_provider.dart';
+import 'features/auth/provider/profile_provider.dart';
 import 'features/auth/repository/auth_repository.dart';
+import 'features/auth/repository/profile_repository.dart';
 
 class CleanGoApp extends StatelessWidget {
   const CleanGoApp({super.key, this.showSupabaseConfigWarning = false});
@@ -21,6 +23,9 @@ class CleanGoApp extends StatelessWidget {
         // --- Universal (Kara) ---
         ChangeNotifierProvider<AuthProvider>(
           create: (_) => AuthProvider(AuthRepository()),
+        ),
+        ChangeNotifierProvider<ProfileProvider>(
+          create: (_) => ProfileProvider(ProfileRepository()),
         ),
         // --- Pelanggan (Syaeful) ---
         // --- Mitra & Admin (Rona) ---

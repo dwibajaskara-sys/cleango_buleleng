@@ -24,6 +24,7 @@ import '../../features/auth/screen/lupa_password_screen.dart';
 import '../../features/auth/screen/mitra_document_picker.dart';
 import '../../features/auth/screen/register_pelanggan_screen.dart';
 import '../../features/auth/screen/register_mitra_screen.dart';
+import '../../features/auth/screen/profil_screen.dart';
 import '../../features/auth/screen/splash_screen.dart';
 import '../../models/profile.dart';
 import '../../models/order.dart';
@@ -77,10 +78,7 @@ class AppRouter {
     ),
     AppRoutes.forgotPassword: (_) => const LupaPasswordScreen(),
 
-    AppRoutes.profileSettings: (_) => const AppRoutePlaceholder(
-      screenNumber: 22,
-      title: 'Profil dan Pengaturan',
-    ),
+    AppRoutes.profileSettings: (_) => const ProfilScreen(),
 
     // --- Pelanggan (Syaeful) ---
     AppRoutes.customerHome: (_) => CustomerHomeScreen(
