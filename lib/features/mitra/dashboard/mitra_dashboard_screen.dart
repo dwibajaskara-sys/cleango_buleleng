@@ -10,6 +10,7 @@ import '../../../core/widgets/loading_state.dart';
 import '../../../core/widgets/order_card.dart';
 import '../../../core/widgets/refresh_button.dart';
 import '../../../core/routing/app_router.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../models/order_public.dart';
@@ -76,10 +77,8 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
   }
 
   void _openOrderDetail(OrderPublic order) {
-    Navigator.of(context).pushNamed(
-      AppRoutes.mitraOrderDetail,
-      arguments: order,
-    );
+    Navigator.of(context)
+        .pushNamed(AppRoutes.mitraOrderDetail, arguments: order);
   }
 
   Future<void> _onKirimUlangDokumen() async {
@@ -109,9 +108,7 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: _buildBody(provider),
-      ),
+      body: SafeArea(child: _buildBody(provider)),
       bottomNavigationBar: const MitraBottomNavigation(
         currentRoute: AppRoutes.mitraDashboard,
       ),
@@ -125,7 +122,8 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
 
     if (provider.state == MitraDashboardViewState.error) {
       return ErrorState(
-        message: provider.errorMessage ??
+        message:
+            provider.errorMessage ??
             'Gagal memuat dashboard. Periksa koneksi Anda.',
         onRetry: () => context.read<MitraDashboardProvider>().load(),
       );
@@ -138,9 +136,12 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
+          _MitraWelcomeCard(mitraName: provider.profile?.nama ?? 'Mitra'),
+          const SizedBox(height: AppSpacing.xl),
           if (provider.verificationState == MitraVerificationState.ditangguhkan)
             _buildDitangguhkan(context)
-          else if (provider.verificationState == MitraVerificationState.menunggu)
+          else if (provider.verificationState ==
+              MitraVerificationState.menunggu)
             _buildMenunggu(context)
           else if (provider.verificationState == MitraVerificationState.ditolak)
             _buildDitolak(context, provider)
@@ -174,10 +175,7 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
   }
 
   // ---------- State: Ditolak ----------
-  Widget _buildDitolak(
-    BuildContext context,
-    MitraDashboardProvider provider,
-  ) {
+  Widget _buildDitolak(BuildContext context, MitraDashboardProvider provider) {
     final reason = provider.rejectionReason;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -219,6 +217,23 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Row(
               children: [
+                Container(
+                  width: AppSpacing.minTouchTarget,
+                  height: AppSpacing.minTouchTarget,
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(AppRadius.md),
+                  ),
+                  child: Icon(
+                    isOnline
+                        ? Icons.wifi_tethering_outlined
+                        : Icons.wifi_tethering_off_outlined,
+                    color: isOnline
+                        ? AppColors.primaryAction
+                        : AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -248,10 +263,13 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
         ),
         const SizedBox(height: AppSpacing.lg),
 
-        // Daftar order
-        Text(
-          'Order Masuk',
-          style: Theme.of(context).textTheme.titleMedium,
+        _MitraSectionHeading(
+          title: 'Order Masuk',
+          subtitle: isOnline
+              ? 'Order pelanggan yang siap diproses'
+              : 'Aktifkan status online untuk menerima order',
+          icon: Icons.cleaning_services_outlined,
+          count: isOnline ? provider.ordersPublic.length : 0,
         ),
         const SizedBox(height: AppSpacing.md),
 
@@ -289,6 +307,125 @@ class _MitraDashboardScreenState extends State<MitraDashboardScreen> {
               ),
             );
           }),
+      ],
+    );
+  }
+}
+
+class _MitraWelcomeCard extends StatelessWidget {
+  const _MitraWelcomeCard({required this.mitraName});
+
+  final String mitraName;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.primaryAction,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: AppSpacing.minTouchTarget,
+                height: AppSpacing.minTouchTarget,
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: const Icon(
+                  Icons.cleaning_services_outlined,
+                  color: AppColors.primaryAction,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  'MITRA CLEANGO',
+                  style: textTheme.labelLarge?.copyWith(
+                    color: AppColors.background,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            'Selamat datang, $mitraName.',
+            style: textTheme.headlineSmall?.copyWith(
+              color: AppColors.background,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Kelola status online dan pantau order yang tersedia.',
+            style: textTheme.bodyMedium?.copyWith(color: AppColors.background),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MitraSectionHeading extends StatelessWidget {
+  const _MitraSectionHeading({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.count,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Row(
+      children: [
+        Container(
+          width: AppSpacing.minTouchTarget,
+          height: AppSpacing.minTouchTarget,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: Icon(icon, color: AppColors.primaryAction),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: textTheme.titleLarge),
+              const SizedBox(height: AppSpacing.xs),
+              Text(subtitle, style: textTheme.bodySmall),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Container(
+          constraints: const BoxConstraints(
+            minWidth: AppSpacing.minTouchTarget,
+            minHeight: AppSpacing.minTouchTarget,
+          ),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+          ),
+          child: Text('$count', style: textTheme.titleSmall),
+        ),
       ],
     );
   }
