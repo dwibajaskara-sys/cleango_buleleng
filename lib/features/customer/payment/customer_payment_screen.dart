@@ -7,10 +7,12 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/widgets/app_dialog.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/loading_state.dart';
+import '../../../core/widgets/refresh_button.dart';
 import '../../../core/widgets/status_badge.dart';
 import '../../../models/mitra_public.dart';
 import '../../../models/order.dart';
@@ -48,23 +50,23 @@ class _CustomerPaymentScreenState extends State<CustomerPaymentScreen> {
   }
 
   Future<void> _selectProof() async {
-    final source = await showModalBottomSheet<ImageSource>(
+    final source = await AppBottomSheet.show<ImageSource>(
       context: context,
-      builder: (context) => SafeArea(
-        child: Wrap(
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Pilih dari galeri'),
-              onTap: () => Navigator.of(context).pop(ImageSource.gallery),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Ambil foto'),
-              onTap: () => Navigator.of(context).pop(ImageSource.camera),
-            ),
-          ],
-        ),
+      title: 'Pilih bukti transfer',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.photo_library_outlined),
+            title: const Text('Pilih dari galeri'),
+            onTap: () => Navigator.of(context).pop(ImageSource.gallery),
+          ),
+          ListTile(
+            leading: const Icon(Icons.photo_camera_outlined),
+            title: const Text('Ambil foto'),
+            onTap: () => Navigator.of(context).pop(ImageSource.camera),
+          ),
+        ],
       ),
     );
     if (source == null || !mounted) {
@@ -205,14 +207,7 @@ class _PaymentAppBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) => AppBar(
     title: const Text('Pembayaran'),
-    actions: [
-      if (onRefresh != null)
-        IconButton(
-          tooltip: 'Muat ulang',
-          onPressed: onRefresh,
-          icon: const Icon(Icons.refresh),
-        ),
-    ],
+    actions: [if (onRefresh != null) RefreshButton(onPressed: onRefresh!)],
   );
 
   @override

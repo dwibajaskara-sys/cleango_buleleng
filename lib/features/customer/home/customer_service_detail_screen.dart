@@ -8,6 +8,7 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/loading_state.dart';
+import '../../../core/widgets/refresh_button.dart';
 import '../../../models/service.dart';
 import '../../../models/service_addon.dart';
 import '../provider/customer_service_detail_provider.dart';
@@ -34,6 +35,7 @@ class _CustomerServiceDetailScreenState
 
   @override
   Widget build(BuildContext context) {
+    final addonProvider = context.watch<CustomerServiceDetailProvider>();
     final unitLabel = switch (widget.service.satuan) {
       ServiceUnit.perOrder => 'per layanan',
       ServiceUnit.perM2 => 'per m²',
@@ -41,7 +43,17 @@ class _CustomerServiceDetailScreenState
     };
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Detail Layanan')),
+      appBar: AppBar(
+        title: const Text('Detail Layanan'),
+        actions: [
+          RefreshButton(
+            onPressed: addonProvider.refreshAddons,
+            isLoading:
+                addonProvider.isRefreshing ||
+                addonProvider.state == CustomerServiceDetailState.loading,
+          ),
+        ],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -93,9 +105,7 @@ class _CustomerServiceDetailScreenState
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: AppSpacing.md),
-            _AddonList(
-              provider: context.watch<CustomerServiceDetailProvider>(),
-            ),
+            _AddonList(provider: addonProvider),
           ],
         ),
       ),
@@ -144,6 +154,20 @@ class _AddonList extends StatelessWidget {
     }
     return Column(
       children: [
+        if (provider.error != null) ...[
+          Card(
+            color: Theme.of(context).colorScheme.errorContainer,
+            child: ListTile(
+              title: Text('Gagal memperbarui add-on: ${provider.error}'),
+              trailing: IconButton(
+                tooltip: 'Coba lagi',
+                onPressed: provider.refreshAddons,
+                icon: const Icon(Icons.refresh),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
         for (final addon in provider.addons) ...[
           _AddonCard(addon: addon),
           const SizedBox(height: AppSpacing.sm),

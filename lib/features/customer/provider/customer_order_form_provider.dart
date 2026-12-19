@@ -1,5 +1,3 @@
-// ignore_for_file: prefer_initializing_formals
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -11,10 +9,10 @@ import '../order/order_form_device_services.dart';
 class CustomerOrderFormProvider extends ChangeNotifier {
   CustomerOrderFormProvider({
     required this._dataSource,
-    required ConnectivityStatusSource connectivitySource,
+    required this._connectivitySource,
     required this._locationSource,
     required this._photoSource,
-  }) : _connectivitySource = connectivitySource;
+  });
 
   final CustomerOrderFormDataSource _dataSource;
   final ConnectivityStatusSource _connectivitySource;

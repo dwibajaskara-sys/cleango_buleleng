@@ -34,8 +34,8 @@ class CustomerOrderTimelineProvider extends ChangeNotifier {
       _isLoading = true;
     }
     _pollTimer ??= Timer.periodic(pollingInterval, (_) {
-      if (!_isFetching && !_isActing) unawaited(load());
-    });
+        if (!_isFetching && !_isActing) unawaited(load());
+      });
     unawaited(load());
   }
 

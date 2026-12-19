@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/local_db/history_cache_dao.dart';
@@ -22,6 +23,12 @@ class CustomerOrderHistoryRepository implements CustomerOrderHistoryDataSource {
   Future<CustomerOrderHistoryData> loadHistory() async {
     final user = _requireSignedInUser();
     if (!await currentConnectivityStatus()) {
+      if (kIsWeb) {
+        throw StateError(
+          'Riwayat offline belum tersedia di versi web. '
+          'Sambungkan internet lalu coba lagi.',
+        );
+      }
       return CustomerOrderHistoryData(
         entries: await _cacheDao.getByUserId(user.id),
         isOffline: true,
@@ -36,6 +43,9 @@ class CustomerOrderHistoryRepository implements CustomerOrderHistoryDataSource {
           .eq('pelanggan_id', user.id)
           .order('created_at', ascending: false);
     } catch (error, stackTrace) {
+      if (kIsWeb) {
+        Error.throwWithStackTrace(error, stackTrace);
+      }
       final List<OrderHistoryEntry> cachedEntries;
       try {
         cachedEntries = await _cacheDao.getByUserId(user.id);
@@ -63,10 +73,12 @@ class CustomerOrderHistoryRepository implements CustomerOrderHistoryDataSource {
         )
         .toList(growable: false);
     Object? cacheWarning;
-    try {
-      await _cacheDao.replaceForUser(user.id, entries);
-    } catch (error) {
-      cacheWarning = error;
+    if (!kIsWeb) {
+      try {
+        await _cacheDao.replaceForUser(user.id, entries);
+      } catch (error) {
+        cacheWarning = error;
+      }
     }
     return CustomerOrderHistoryData(
       entries: entries,

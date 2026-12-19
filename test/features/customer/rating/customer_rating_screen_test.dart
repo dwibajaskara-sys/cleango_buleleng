@@ -15,9 +15,13 @@ class _FakeRatingDataSource implements CustomerRatingDataSource {
   CustomerRatingData data;
   final starsSubmitted = <int>[];
   final commentsSubmitted = <String?>[];
+  int loadCount = 0;
 
   @override
-  Future<CustomerRatingData> loadRating(String orderId) async => data;
+  Future<CustomerRatingData> loadRating(String orderId) async {
+    loadCount++;
+    return data;
+  }
 
   @override
   Future<Rating> submitRating(
@@ -87,6 +91,18 @@ void main() {
     expect(find.text('Sangat baik'), findsOneWidget);
     expect(find.text('Kirim rating'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('refreshes rating data from the app bar', (tester) async {
+    final dataSource = _FakeRatingDataSource(_ratingData());
+    await tester.pumpWidget(_ratingApp(dataSource));
+    await tester.pumpAndSettle();
+
+    expect(dataSource.loadCount, 1);
+    await tester.tap(find.byTooltip('Segarkan'));
+    await tester.pumpAndSettle();
+
+    expect(dataSource.loadCount, 2);
   });
 
   test('allows rating only for completed, unrated orders with a mitra', () {

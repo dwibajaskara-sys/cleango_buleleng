@@ -1,5 +1,3 @@
-// ignore_for_file: prefer_initializing_formals
-
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -9,12 +7,10 @@ import '../payment/customer_payment_proof_picker.dart';
 
 class CustomerPaymentProvider extends ChangeNotifier {
   CustomerPaymentProvider({
-    required CustomerPaymentDataSource dataSource,
-    required PaymentConfirmationDataSource confirmationDataSource,
-    required CustomerPaymentProofPicker proofPicker,
-  }) : _dataSource = dataSource,
-       _confirmationDataSource = confirmationDataSource,
-       _proofPicker = proofPicker;
+    required this._dataSource,
+    required this._confirmationDataSource,
+    required this._proofPicker,
+  });
 
   final CustomerPaymentDataSource _dataSource;
   final PaymentConfirmationDataSource _confirmationDataSource;

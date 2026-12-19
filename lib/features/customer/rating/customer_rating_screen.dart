@@ -13,6 +13,7 @@ import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/app_text_field.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/loading_state.dart';
+import '../../../core/widgets/refresh_button.dart';
 import '../../../models/order.dart';
 import '../../../models/rating.dart';
 import '../provider/customer_rating_provider.dart';
@@ -109,7 +110,10 @@ class _CustomerRatingScreenState extends State<CustomerRatingScreen> {
     }
     if (provider.data == null) {
       return Scaffold(
-        appBar: const _RatingAppBar(),
+        appBar: _RatingAppBar(
+          onRefresh: () => provider.load(widget.order.id),
+          isRefreshing: provider.isFetching,
+        ),
         body: ErrorState(
           message:
               'Gagal memuat pesanan untuk diberi rating: ${provider.loadError}',
@@ -120,7 +124,10 @@ class _CustomerRatingScreenState extends State<CustomerRatingScreen> {
 
     final data = provider.data!;
     return Scaffold(
-      appBar: const _RatingAppBar(),
+      appBar: _RatingAppBar(
+        onRefresh: () => provider.load(widget.order.id),
+        isRefreshing: provider.isFetching,
+      ),
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.lg),
         children: [
@@ -163,11 +170,19 @@ class _CustomerRatingScreenState extends State<CustomerRatingScreen> {
 }
 
 class _RatingAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _RatingAppBar();
+  const _RatingAppBar({this.onRefresh, this.isRefreshing = false});
+
+  final VoidCallback? onRefresh;
+  final bool isRefreshing;
 
   @override
-  Widget build(BuildContext context) =>
-      AppBar(title: const Text('Rating & Ulasan'));
+  Widget build(BuildContext context) => AppBar(
+    title: const Text('Rating & Ulasan'),
+    actions: [
+      if (onRefresh != null)
+        RefreshButton(onPressed: onRefresh!, isLoading: isRefreshing),
+    ],
+  );
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -189,7 +204,7 @@ class _OrderRatingSummary extends StatelessWidget {
         children: [
           Text(order.kodeOrder, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: AppSpacing.sm),
-          Text('Mitra: ${mitraName ?? 'Mitra CleanGo'}'),
+          Text('Mitra: ${mitraName ?? 'Belum tersedia'}'),
           Text('Selesai ${Formatters.date(order.updatedAt)}'),
         ],
       ),

@@ -83,22 +83,53 @@ void main() {
     expect(dataSource.loadCount, 2);
     expect(find.text('Kulkas'), findsOneWidget);
   });
+
+  testWidgets('keeps existing add-ons visible and reports refresh errors', (
+    tester,
+  ) async {
+    final dataSource = _FakeServiceDetailDataSource(
+      addons: [_addon()],
+      failOnLoadNumbers: {2},
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => CustomerServiceDetailProvider(dataSource),
+        child: MaterialApp(
+          home: CustomerServiceDetailScreen(service: _service()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Kulkas'), findsOneWidget);
+    await tester.tap(find.byTooltip('Segarkan'));
+    await tester.pumpAndSettle();
+
+    expect(dataSource.loadCount, 2);
+    expect(find.text('Kulkas'), findsOneWidget);
+    expect(find.textContaining('Gagal memperbarui add-on:'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 class _FakeServiceDetailDataSource implements CustomerServiceDetailDataSource {
   _FakeServiceDetailDataSource({
     required this.addons,
     this.failFirstLoad = false,
+    this.failOnLoadNumbers = const {},
   });
 
   final List<ServiceAddon> addons;
   final bool failFirstLoad;
+  final Set<int> failOnLoadNumbers;
   int loadCount = 0;
 
   @override
   Future<List<ServiceAddon>> loadActiveAddons() async {
     loadCount++;
-    if (failFirstLoad && loadCount == 1) {
+    if ((failFirstLoad && loadCount == 1) ||
+        failOnLoadNumbers.contains(loadCount)) {
       throw StateError('Koneksi terputus');
     }
     return addons;

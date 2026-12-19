@@ -1,9 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:image/image.dart' as img;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/utils/image_upload_file_type.dart';
-import '../../../core/utils/uuid_generator.dart';
 import '../../../models/mitra_public.dart';
 import '../../../models/order.dart';
 import '../../../models/payment.dart';
@@ -16,6 +17,11 @@ class CustomerPaymentRepository
   static const _proofsBucket = 'payment-proofs';
 
   final SupabaseClient _client;
+
+  static String buildProofStoragePath({
+    required String userId,
+    required String orderId,
+  }) => '$userId/$orderId/bukti.jpg';
 
   @override
   Future<CustomerPaymentData> loadPayment(String orderId) async {
@@ -95,46 +101,44 @@ class CustomerPaymentRepository
         );
       }
 
-      final fileType = ImageUploadFileType.fromPath(
-        selectedProofPath,
-        label: 'bukti transfer',
+      ImageUploadFileType.fromPath(selectedProofPath, label: 'bukti transfer');
+      final sourceBytes = await localProof.readAsBytes();
+      final decodedImage = img.decodeImage(sourceBytes);
+      if (decodedImage == null) {
+        throw const FormatException(
+          'Bukti transfer tidak dapat dibaca sebagai gambar.',
+        );
+      }
+      final jpegBytes = Uint8List.fromList(
+        img.encodeJpg(img.bakeOrientation(decodedImage), quality: 85),
       );
-      uploadedPath =
-          '${user.id}/${order.id}/bukti-${UuidGenerator.v4()}.'
-          '${fileType.extension}';
+      if (jpegBytes.isEmpty ||
+          jpegBytes.lengthInBytes > ImageUploadFileType.maximumSizeBytes) {
+        throw StateError(
+          'Ukuran bukti transfer hasil pemrosesan melebihi batas 5 MB.',
+        );
+      }
+
+      uploadedPath = buildProofStoragePath(userId: user.id, orderId: order.id);
       await _client.storage
           .from(_proofsBucket)
-          .upload(
+          .uploadBinary(
             uploadedPath,
-            localProof,
-            fileOptions: FileOptions(
-              contentType: fileType.contentType,
-              upsert: false,
+            jpegBytes,
+            fileOptions: const FileOptions(
+              contentType: 'image/jpeg',
+              upsert: true,
             ),
           );
     }
 
-    try {
-      await _client.from('payments').insert({
-        'order_id': paymentData.order.id,
-        'metode': method.toJson(),
-        'nominal': paymentData.order.hargaFinal,
-        'bukti_url': uploadedPath,
-        'status': PaymentStatus.menungguVerifikasi.toJson(),
-      });
-    } catch (error, stackTrace) {
-      if (uploadedPath != null) {
-        try {
-          await _client.storage.from(_proofsBucket).remove([uploadedPath]);
-        } catch (cleanupError) {
-          throw StateError(
-            'Pembayaran gagal dibuat: $error. Bukti transfer sementara juga '
-            'gagal dihapus: $cleanupError',
-          );
-        }
-      }
-      Error.throwWithStackTrace(error, stackTrace);
-    }
+    await _client.from('payments').insert({
+      'order_id': paymentData.order.id,
+      'metode': method.toJson(),
+      'nominal': paymentData.order.hargaFinal,
+      'bukti_url': uploadedPath,
+      'status': PaymentStatus.menungguVerifikasi.toJson(),
+    });
   }
 
   @override
