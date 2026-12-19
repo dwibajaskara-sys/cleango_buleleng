@@ -21,11 +21,14 @@ Profile _profile(
 
 void main() {
   group('AppRouter', () {
-    test('registers named routes for all 22 screens', () {
-      expect(AppRouter.routes, hasLength(22));
+    test('registers routes for all 22 screens and document resubmission', () {
+      expect(AppRouter.routes, hasLength(23));
       expect(AppRouter.routes.keys, contains(AppRoutes.splash));
       expect(AppRouter.routes.keys, contains(AppRoutes.profileSettings));
       expect(AppRouter.routes.keys, contains(AppRoutes.adminMonitoring));
+      expect(AppRouter.routes.keys, contains(AppRoutes.registerMitra));
+      expect(AppRouter.routes.keys, contains(AppRoutes.mitraResubmitDocuments));
+      expect(AppRouter.routes.keys, contains(AppRoutes.forgotPassword));
     });
 
     test('routes a missing profile to Login', () {

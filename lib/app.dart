@@ -26,6 +26,10 @@ import 'features/admin/provider/admin_monitoring_provider.dart';
 import 'features/admin/repository/admin_monitoring_repository.dart';
 import 'features/mitra/provider/mitra_earnings_provider.dart';
 import 'features/mitra/repository/mitra_earnings_repository.dart';
+import 'features/auth/provider/auth_provider.dart';
+import 'features/auth/provider/profile_provider.dart';
+import 'features/auth/repository/auth_repository.dart';
+import 'features/auth/repository/profile_repository.dart';
 
 class CleanGoApp extends StatelessWidget {
   const CleanGoApp({super.key, this.showSupabaseConfigWarning = false});
@@ -37,9 +41,14 @@ class CleanGoApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         // --- Universal (Kara) ---
-        Provider<bool>.value(value: true), // Placeholder K1.
+        ChangeNotifierProvider<AuthProvider>(
+          create: (_) => AuthProvider(AuthRepository()),
+        ),
+        ChangeNotifierProvider<ProfileProvider>(
+          create: (_) => ProfileProvider(ProfileRepository()),
+        ),
         // --- Pelanggan (Syaeful) ---
-                // --- Mitra & Admin (Rona) ---
+        // --- Mitra & Admin (Rona) ---
         ChangeNotifierProvider<MitraDashboardProvider>(
           create: (_) => MitraDashboardProvider(
             repository: MitraDashboardRepository(AppSupabase.client),

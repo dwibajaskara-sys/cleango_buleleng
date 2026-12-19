@@ -5,9 +5,10 @@ import 'package:cleango_buleleng/app.dart';
 void main() {
   testWidgets('CleanGoApp starts at Splash without exception', (tester) async {
     await tester.pumpWidget(const CleanGoApp());
+    await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Splash dan Cek Sesi'), findsOneWidget);
-    expect(find.text('Screen 1'), findsOneWidget);
+    expect(find.text('CleanGo Buleleng'), findsOneWidget);
+    expect(find.text('Coba Lagi'), findsOneWidget);
   });
 }

@@ -77,10 +77,10 @@
 |---|---|---|---|---|---|
 | T05 | Screen 1 Splash + cek sesi & role | Must | T04 | CP2 | TODO |
 | T06 | Screen 2 Login | Must | T04 | CP2 | TODO |
-| T07 | Screen 3 Register Pelanggan | Must | T04 | CP3 | TODO |
-| T08 | Screen 4 Register Mitra + upload dokumen + rekening (+ kirim ulang dokumen bila ditolak) | Must | T03a, T04 | CP3 | TODO |
-| T09 | Screen 5 Lupa Password | Should | T04 | CP3 | TODO |
-| T10 | Screen 22 Profil & Pengaturan + S&K | Must | T04 | CP4 | TODO |
+| T07 | Screen 3 Register Pelanggan | Must | T04 | CP3 | DOING |
+| T08 | Screen 4 Register Mitra + upload dokumen + rekening (+ kirim ulang dokumen bila ditolak) | Must | T03a, T04 | CP3 | DOING |
+| T09 | Screen 5 Lupa Password | Should | T04 | CP3 | DOING |
+| T10 | Screen 22 Profil & Pengaturan + S&K | Must | T04 | CP4 | DOING |
 
 ### 3.3 Sisi Pelanggan (Syaeful)
 

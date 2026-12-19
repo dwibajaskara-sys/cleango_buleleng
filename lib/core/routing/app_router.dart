@@ -27,6 +27,13 @@ import '../../features/admin/verify_mitra/admin_verify_mitra_screen.dart';
 import '../../features/admin/services/admin_manage_services_screen.dart';
 import '../../features/admin/monitoring/admin_monitoring_screen.dart';
 import '../../features/mitra/earnings/mitra_earnings_screen.dart';
+import '../../features/auth/screen/login_screen.dart';
+import '../../features/auth/screen/lupa_password_screen.dart';
+import '../../features/auth/screen/mitra_document_picker.dart';
+import '../../features/auth/screen/register_pelanggan_screen.dart';
+import '../../features/auth/screen/register_mitra_screen.dart';
+import '../../features/auth/screen/profil_screen.dart';
+import '../../features/auth/screen/splash_screen.dart';
 import '../../models/profile.dart';
 import '../../models/order.dart';
 import '../../models/service.dart';
@@ -42,6 +49,7 @@ class AppRoutes {
   static const login = '/login';
   static const registerCustomer = '/register/customer';
   static const registerMitra = '/register/mitra';
+  static const mitraResubmitDocuments = '/register/mitra/resubmit';
   static const forgotPassword = '/forgot-password';
   static const customerHome = '/customer/home';
   static const serviceDetail = '/customer/service-detail';
@@ -67,25 +75,18 @@ class AppRouter {
 
   static final Map<String, WidgetBuilder> routes = {
     // --- Universal (Kara) ---
-    AppRoutes.splash: (_) => const AppRoutePlaceholder(
-      screenNumber: 1,
-      title: 'Splash dan Cek Sesi',
+    AppRoutes.splash: (_) => const SplashScreen(),
+    AppRoutes.login: (_) => const LoginScreen(),
+    AppRoutes.registerCustomer: (_) => const RegisterPelangganScreen(),
+    AppRoutes.registerMitra: (_) =>
+        RegisterMitraScreen(documentPicker: ImagePickerMitraDocumentPicker()),
+    AppRoutes.mitraResubmitDocuments: (_) => RegisterMitraScreen(
+      isDocumentResubmission: true,
+      documentPicker: ImagePickerMitraDocumentPicker(),
     ),
-    AppRoutes.login: (_) =>
-        const AppRoutePlaceholder(screenNumber: 2, title: 'Login'),
-    AppRoutes.registerCustomer: (_) =>
-        const AppRoutePlaceholder(screenNumber: 3, title: 'Register Pelanggan'),
-    AppRoutes.registerMitra: (_) => const AppRoutePlaceholder(
-      screenNumber: 4,
-      title: 'Register Mitra dan Upload Dokumen',
-    ),
-    AppRoutes.forgotPassword: (_) =>
-        const AppRoutePlaceholder(screenNumber: 5, title: 'Lupa Password'),
+    AppRoutes.forgotPassword: (_) => const LupaPasswordScreen(),
 
-    AppRoutes.profileSettings: (_) => const AppRoutePlaceholder(
-      screenNumber: 22,
-      title: 'Profil dan Pengaturan',
-    ),
+    AppRoutes.profileSettings: (_) => const ProfilScreen(),
 
     // --- Pelanggan (Syaeful) ---
     AppRoutes.customerHome: (_) => CustomerHomeScreen(
@@ -214,13 +215,13 @@ class AppRouter {
 
     // --- Mitra & Admin (Rona) ---
     AppRoutes.mitraDashboard: (_) => const MitraDashboardScreen(),
-        AppRoutes.mitraOrderDetail: (_) => const MitraOrderDetailScreen(),
-        AppRoutes.mitraWork: (_) => const MitraWorkScreen(),
-        AppRoutes.additionalCost: (_) => const MitraAdditionalCostScreen(),
-        AppRoutes.mitraEarnings: (_) => const MitraEarningsScreen(),
-        AppRoutes.adminVerifyMitra: (_) => const AdminVerifyMitraScreen(),
-        AppRoutes.adminManageServices: (_) => const AdminManageServicesScreen(),
-        AppRoutes.adminMonitoring: (_) => const AdminMonitoringScreen(),
+    AppRoutes.mitraOrderDetail: (_) => const MitraOrderDetailScreen(),
+    AppRoutes.mitraWork: (_) => const MitraWorkScreen(),
+    AppRoutes.additionalCost: (_) => const MitraAdditionalCostScreen(),
+    AppRoutes.mitraEarnings: (_) => const MitraEarningsScreen(),
+    AppRoutes.adminVerifyMitra: (_) => const AdminVerifyMitraScreen(),
+    AppRoutes.adminManageServices: (_) => const AdminManageServicesScreen(),
+    AppRoutes.adminMonitoring: (_) => const AdminMonitoringScreen(),
   };
 
   static String homeRouteForProfile(Profile? profile) {
