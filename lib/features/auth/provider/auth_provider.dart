@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -13,6 +16,8 @@ class AuthProvider extends ChangeNotifier {
   String? error;
   Profile? profile;
   bool isAuthenticated = false;
+  MitraDocumentInfo? latestMitraDocument;
+  String? _pendingMitraUid;
 
   Future<void> cekSesi() async {
     loading = true;
@@ -152,10 +157,238 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> registerMitra({
+    required String nama,
+    required String noHp,
+    required String email,
+    required String password,
+    required String areaLayanan,
+    required String rekeningBank,
+    required String rekeningNo,
+    required String rekeningNama,
+    required String fotoKtpPath,
+    required String fotoDiriPath,
+    required String keahlian,
+  }) async {
+    loading = true;
+    error = null;
+    notifyListeners();
+
+    try {
+      if (_pendingMitraUid == null) {
+        final session = await _repository.signUpMitra(
+          nama: nama.trim(),
+          noHp: noHp.trim(),
+          email: email.trim(),
+          password: password,
+          areaLayanan: areaLayanan.trim(),
+          rekeningBank: rekeningBank.trim(),
+          rekeningNo: rekeningNo.trim(),
+          rekeningNama: rekeningNama.trim(),
+        );
+        if (session == null) {
+          error =
+              'Pendaftaran berhasil, tetapi sesi belum aktif. Silakan masuk.';
+          return false;
+        }
+        _pendingMitraUid = session.user.id;
+      }
+
+      final uid = _pendingMitraUid!;
+      final registeredProfile = await _repository.getProfile(uid);
+      if (registeredProfile == null) {
+        error = 'Profil akun belum tersedia. Silakan coba lagi.';
+        return false;
+      }
+      if (registeredProfile.role != ProfileRole.mitra) {
+        error = 'Peran akun tidak sesuai. Silakan hubungi admin.';
+        return false;
+      }
+
+      profile = registeredProfile;
+      isAuthenticated = true;
+      await _repository.submitMitraDocuments(
+        uid: uid,
+        fotoKtpPath: fotoKtpPath,
+        fotoDiriPath: fotoDiriPath,
+        keahlian: keahlian.trim(),
+      );
+      _pendingMitraUid = null;
+      latestMitraDocument = (
+        status: 'menunggu',
+        catatanAdmin: null,
+        keahlian: keahlian.trim(),
+      );
+      return true;
+    } on AuthRetryableFetchException {
+      error = _connectionError;
+      return false;
+    } on AuthException catch (exception) {
+      error = _authErrorMessage(exception, isRegistration: true);
+      return false;
+    } on StorageException {
+      error = _documentUploadError;
+      return false;
+    } on PostgrestException {
+      error = 'Dokumen gagal disimpan. Periksa koneksi, lalu coba lagi.';
+      return false;
+    } on SocketException {
+      error = _connectionError;
+      return false;
+    } on TimeoutException {
+      error = _connectionError;
+      return false;
+    } on FileSystemException catch (exception) {
+      error = exception.message;
+      return false;
+    } on FormatException catch (exception) {
+      error = exception.message;
+      return false;
+    } on StateError catch (exception) {
+      error = exception.message;
+      return false;
+    } on Exception {
+      error = _connectionError;
+      return false;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> loadMitraResubmission() async {
+    loading = true;
+    error = null;
+    latestMitraDocument = null;
+    notifyListeners();
+
+    try {
+      final session = await _repository.getCurrentSession();
+      if (session == null) {
+        error = 'Sesi tidak ditemukan. Silakan masuk kembali.';
+        return false;
+      }
+      final currentProfile =
+          profile ?? await _repository.getProfile(session.user.id);
+      if (currentProfile == null || currentProfile.role != ProfileRole.mitra) {
+        error = 'Akun mitra tidak ditemukan. Silakan masuk kembali.';
+        return false;
+      }
+      profile = currentProfile;
+      isAuthenticated = true;
+
+      latestMitraDocument = await _repository.getLatestMitraDocument(
+        session.user.id,
+      );
+      if (latestMitraDocument != null &&
+          latestMitraDocument!.status != 'rejected') {
+        error = 'Dokumen tidak dalam status ditolak atau sudah dikirim.';
+        return false;
+      }
+      return true;
+    } on AuthRetryableFetchException {
+      error = _connectionError;
+      return false;
+    } on PostgrestException {
+      error = 'Status dokumen gagal dimuat. Periksa koneksi, lalu coba lagi.';
+      return false;
+    } on SocketException {
+      error = _connectionError;
+      return false;
+    } on TimeoutException {
+      error = _connectionError;
+      return false;
+    } on FormatException catch (exception) {
+      error = exception.message;
+      return false;
+    } on StateError catch (exception) {
+      error = exception.message;
+      return false;
+    } on Exception {
+      error = _connectionError;
+      return false;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> resubmitMitraDocuments({
+    required String fotoKtpPath,
+    required String fotoDiriPath,
+    required String keahlian,
+  }) async {
+    loading = true;
+    error = null;
+    notifyListeners();
+
+    try {
+      final session = await _repository.getCurrentSession();
+      if (session == null || profile?.role != ProfileRole.mitra) {
+        error = 'Sesi mitra tidak ditemukan. Silakan masuk kembali.';
+        return false;
+      }
+
+      final latestDocument = await _repository.getLatestMitraDocument(
+        session.user.id,
+      );
+      if (latestDocument != null && latestDocument.status != 'rejected') {
+        error = 'Dokumen tidak dalam status ditolak.';
+        return false;
+      }
+      latestMitraDocument = latestDocument;
+
+      await _repository.submitMitraDocuments(
+        uid: session.user.id,
+        fotoKtpPath: fotoKtpPath,
+        fotoDiriPath: fotoDiriPath,
+        keahlian: keahlian.trim(),
+      );
+      latestMitraDocument = (
+        status: 'menunggu',
+        catatanAdmin: null,
+        keahlian: keahlian.trim(),
+      );
+      return true;
+    } on AuthRetryableFetchException {
+      error = _connectionError;
+      return false;
+    } on StorageException {
+      error = _documentUploadError;
+      return false;
+    } on PostgrestException {
+      error = 'Dokumen gagal disimpan. Periksa koneksi, lalu coba lagi.';
+      return false;
+    } on SocketException {
+      error = _connectionError;
+      return false;
+    } on TimeoutException {
+      error = _connectionError;
+      return false;
+    } on FileSystemException catch (exception) {
+      error = exception.message;
+      return false;
+    } on FormatException catch (exception) {
+      error = exception.message;
+      return false;
+    } on StateError catch (exception) {
+      error = exception.message;
+      return false;
+    } on Exception {
+      error = _connectionError;
+      return false;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
   static const _sessionCheckError =
       'Tidak dapat memeriksa sesi. Periksa koneksi internet, lalu coba lagi.';
   static const _connectionError =
       'Tidak dapat terhubung. Periksa koneksi internet, lalu coba lagi.';
+  static const _documentUploadError =
+      'Dokumen gagal diunggah. Periksa koneksi, format, dan ukuran berkas.';
 
   String _authErrorMessage(
     AuthException exception, {

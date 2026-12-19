@@ -20,7 +20,9 @@ import '../../features/customer/history/customer_order_history_screen.dart';
 import '../../features/customer/repository/customer_home_repository.dart';
 import '../../features/customer/repository/customer_service_detail_repository.dart';
 import '../../features/auth/screen/login_screen.dart';
+import '../../features/auth/screen/mitra_document_picker.dart';
 import '../../features/auth/screen/register_pelanggan_screen.dart';
+import '../../features/auth/screen/register_mitra_screen.dart';
 import '../../features/auth/screen/splash_screen.dart';
 import '../../models/profile.dart';
 import '../../models/order.dart';
@@ -37,6 +39,7 @@ class AppRoutes {
   static const login = '/login';
   static const registerCustomer = '/register/customer';
   static const registerMitra = '/register/mitra';
+  static const mitraResubmitDocuments = '/register/mitra/resubmit';
   static const forgotPassword = '/forgot-password';
   static const customerHome = '/customer/home';
   static const serviceDetail = '/customer/service-detail';
@@ -65,9 +68,11 @@ class AppRouter {
     AppRoutes.splash: (_) => const SplashScreen(),
     AppRoutes.login: (_) => const LoginScreen(),
     AppRoutes.registerCustomer: (_) => const RegisterPelangganScreen(),
-    AppRoutes.registerMitra: (_) => const AppRoutePlaceholder(
-      screenNumber: 4,
-      title: 'Register Mitra dan Upload Dokumen',
+    AppRoutes.registerMitra: (_) =>
+        RegisterMitraScreen(documentPicker: ImagePickerMitraDocumentPicker()),
+    AppRoutes.mitraResubmitDocuments: (_) => RegisterMitraScreen(
+      isDocumentResubmission: true,
+      documentPicker: ImagePickerMitraDocumentPicker(),
     ),
     AppRoutes.forgotPassword: (_) =>
         const AppRoutePlaceholder(screenNumber: 5, title: 'Lupa Password'),

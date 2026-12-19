@@ -47,6 +47,38 @@ class _FakeAuthDataSource implements AuthDataSource {
   }
 
   @override
+  Future<Session?> signUpMitra({
+    required String nama,
+    required String noHp,
+    required String email,
+    required String password,
+    required String areaLayanan,
+    required String rekeningBank,
+    required String rekeningNo,
+    required String rekeningNama,
+  }) async {
+    if (failure case final exception?) {
+      throw exception;
+    }
+    return session;
+  }
+
+  @override
+  Future<MitraDocumentInfo?> getLatestMitraDocument(String uid) async => null;
+
+  @override
+  Future<void> submitMitraDocuments({
+    required String uid,
+    required String fotoKtpPath,
+    required String fotoDiriPath,
+    required String keahlian,
+  }) async {
+    if (failure case final exception?) {
+      throw exception;
+    }
+  }
+
+  @override
   Future<Profile?> getProfile(String uid) async {
     requestedUid = uid;
     if (failure case final exception?) {
