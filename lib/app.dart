@@ -203,8 +203,9 @@ class CleanGoApp extends StatelessWidget {
                         Expanded(
                           child: Text(
                             'Supabase belum dikonfigurasi. Tambahkan '
-                            'SUPABASE_URL dan SUPABASE_ANON_KEY melalui '
-                            '--dart-define untuk mengaktifkan layanan online.',
+                            'SUPABASE_URL dan SUPABASE_ANON_KEY di '
+                            'dart_defines.json, lalu jalankan dengan '
+                            '--dart-define-from-file=dart_defines.json.',
                             style: AppTypography.bodySmall.copyWith(
                               color: AppColors.background,
                             ),

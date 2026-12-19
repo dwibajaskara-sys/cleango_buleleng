@@ -38,20 +38,22 @@ Prasyarat: Flutter SDK, Android device/emulator (API 26+), project Supabase mili
 
 ```bash
 flutter pub get
-flutter run \
-  --dart-define=SUPABASE_URL=<url-project> \
-  --dart-define=SUPABASE_ANON_KEY=<anon-key>
+flutter run -d chrome --dart-define-from-file=dart_defines.json
 ```
 
-Kredensial hanya lewat `--dart-define`; jangan commit `.env` atau key. Jangan pernah memakai `service_role` di aplikasi.
+Salin `dart_defines.example.json` menjadi `dart_defines.json`, lalu isi URL
+Supabase dan anon key milik tim di file lokal tersebut. **Jangan commit
+`dart_defines.json` atau `.env`.** Jangan pernah memasukkan `service_role` key
+ke aplikasi.
 
 ## Build APK
 
 ```bash
-flutter build apk --release \
-  --dart-define=SUPABASE_URL=<url-project> \
-  --dart-define=SUPABASE_ANON_KEY=<anon-key>
+flutter build apk --release --dart-define-from-file=dart_defines.json
 ```
+
+`dart_defines.json` berisi konfigurasi lokal dan diabaikan Git. `service_role`
+key tidak boleh digunakan di aplikasi.
 
 ## Tautan Pengumpulan
 

@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:flutter/widgets.dart';
-
 import 'app.dart';
 import 'core/config/env.dart';
 import 'core/config/supabase_client.dart';
@@ -21,16 +19,10 @@ Future<CleanGoApp> prepareCleanGoApp({
   required String supabaseAnonKey,
   required Future<void> Function() initializeSupabase,
 }) async {
-  var showSupabaseConfigWarning =
+  final isMissingConfig =
       supabaseUrl.trim().isEmpty || supabaseAnonKey.trim().isEmpty;
-
-  if (!showSupabaseConfigWarning) {
-    try {
-      await initializeSupabase();
-    } catch (_) {
-      showSupabaseConfigWarning = true;
-    }
+  if (!isMissingConfig) {
+    await initializeSupabase();
   }
-
-  return CleanGoApp(showSupabaseConfigWarning: showSupabaseConfigWarning);
+  return CleanGoApp(showSupabaseConfigWarning: isMissingConfig);
 }

@@ -9,7 +9,8 @@ abstract final class Env {
     if (resolvedUrl.trim().isEmpty || resolvedAnonKey.trim().isEmpty) {
       throw StateError(
         'Konfigurasi Supabase belum lengkap. Isi SUPABASE_URL dan '
-        'SUPABASE_ANON_KEY melalui --dart-define.',
+        'SUPABASE_ANON_KEY di dart_defines.json, lalu jalankan aplikasi '
+        'dengan --dart-define-from-file=dart_defines.json.',
       );
     }
 

@@ -539,7 +539,7 @@ harga_final    = estimasi_harga + biaya_jarak + biaya_tambahan (hanya bila diset
 ## 12. Keamanan Data
 
 - **Tidak ada API key / password di repo.**
-  - Supabase URL & Anon Key lewat `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON_KEY=...` di `core/config/env.dart`.
+  - Supabase URL & Anon Key dibaca melalui `String.fromEnvironment` di `core/config/env.dart`; berikan nilainya dari `dart_defines.json` menggunakan `--dart-define-from-file=dart_defines.json`.
 - `.gitignore` wajib memuat: `.env`, `*.keystore`, `key.properties`, `google-services.json` (jika ada), `build/`, `.dart_tool/`.
 - Semua tabel Supabase **wajib RLS aktif** sejak awal. `service_role` key **tidak boleh** ada di aplikasi.
 - Storage private + signed URL untuk dokumen & foto sensitif.

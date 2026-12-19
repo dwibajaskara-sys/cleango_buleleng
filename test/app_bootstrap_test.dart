@@ -43,24 +43,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('shows only the generic warning when initialization fails', (
-    tester,
-  ) async {
-    final app = await prepareCleanGoApp(
-      supabaseUrl: 'https://test.example',
-      supabaseAnonKey: 'test-key',
-      initializeSupabase: () async {
-        throw StateError('initialization failed');
-      },
+  test('propagates Supabase initialization errors', () async {
+    await expectLater(
+      prepareCleanGoApp(
+        supabaseUrl: 'https://test.example',
+        supabaseAnonKey: 'test-key',
+        initializeSupabase: () async {
+          throw StateError('initialization failed');
+        },
+      ),
+      throwsA(isA<StateError>()),
     );
-
-    await tester.pumpWidget(app);
-    await tester.pumpAndSettle();
-
-    expect(find.text('CleanGo Buleleng'), findsOneWidget);
-    expect(find.text('Coba Lagi'), findsOneWidget);
-    expect(find.textContaining('Supabase belum dikonfigurasi'), findsOneWidget);
-    expect(find.textContaining('initialization failed'), findsNothing);
-    expect(tester.takeException(), isNull);
   });
 }
