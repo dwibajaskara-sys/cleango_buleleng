@@ -44,9 +44,9 @@
 | 8 | Form Order + Pin GPS + Foto | Syaeful | T13 | Must | `features/customer/order/` |
 | 9 | Ringkasan Estimasi Harga | Syaeful | T14 | Must | `features/customer/order/` |
 | 10 | Timeline Status Order (+dialog biaya & komplain) | Syaeful | T15 | Must | `features/customer/order/` |
-| 11 | Pembayaran COD / Transfer + Bukti | Syaeful | T16 | Must | `features/payment/screen/` |
-| 12 | Rating & Ulasan | Syaeful | T17 | Should | `features/customer/order/` |
-| 13 | Riwayat Order Pelanggan | Syaeful | T18 | Must | `features/history/screen/` |
+| 11 | Pembayaran COD / Transfer + Bukti | Syaeful | T16 | Must | `features/customer/payment/` |
+| 12 | Rating & Ulasan | Syaeful | T17 | Should | `features/customer/rating/` |
+| 13 | Riwayat Order Pelanggan | Syaeful | T18 | Must | `features/customer/history/` |
 | 14 | Dashboard Mitra (+state verifikasi) | Rona | T21 | Must | `features/mitra/dashboard/` |
 | 15 | Detail Order Mitra + Ambil Order | Rona | T22 | Must | `features/mitra/order/` |
 | 16 | Halaman Kerja: Foto Sebelum/Sesudah | Rona | T23 | Must | `features/mitra/work/` |
@@ -65,50 +65,50 @@
 
 | ID | Task | Prioritas | Bergantung pada | Target | Status |
 |---|---|---|---|---|---|
-| T01 | Inisialisasi project Flutter, dependency, struktur `lib/` sesuai ARCHITECTURE §4, `main.dart` + `app.dart`, izin Android (kamera, lokasi, notifikasi) di `AndroidManifest.xml` | Must | — | CP0 | TODO |
-| T02 | GitHub: repo, tambah 2 collaborator, `.gitignore`, proteksi `main`, template PR | Must | — | CP0 | TODO |
-| T03a | Supabase tahap 1: project, migrasi skema (ARCH §5), RLS dasar (baca layanan/add-on/`app_settings`, profiles milik sendiri), `seed.sql` (5 layanan + 4 add-on sesuai PRD §7.3; `app_settings` termasuk `biaya_jarak_maks`, `persetujuan_biaya_menit`, `jadwal_min_jam = 2`). **Kara memverifikasi koordinat titik pusat di Google Maps sebelum seed** | Must | T01 | CP1 | TODO |
-| T03b | Supabase tahap 2: RLS lengkap (ARCH §6) + policy storage, view `orders_public` & `mitra_public`, seluruh RPC di ARCH §5.14 (`buat_order`, `batalkan_order_pelanggan`, `ambil_order`, `ubah_status_order`, `batalkan_order_mitra`, `ajukan_biaya_tambahan`, `putuskan_biaya_tambahan`, `konfirmasi_pembayaran`, `ajukan_komplain`, `tanggapi_komplain`, `expire_stale_orders`, `server_time`), trigger (validasi transisi, `rating_rata`, `order_status_history`, `handle_new_user`), bucket, akun Admin | Must | T03a | CP2 | TODO |
-| T04 | Core bersama, dibagikan lebih dulu sebagai **K1** (RENCANA_KERJA, Kamis 10.30, branch `feat/core-foundation`): `core/theme/*` (4 file), 13 widget reusable DESIGN_SYSTEM §8, seluruh `lib/models/*` (14 file, ARCH §4), `app_router` (semua nama route + role guard + screen placeholder) dan `app.dart` (`MultiProvider` kosong). Menyusul sebelum CP1: `env`, `supabase_client`, `validators`, `formatters`, `price_calculator` (estimasi + total maksimal, ARCH §8), `database_helper` (skema ARCH §10) | Must | T01 | CP1 | TODO |
+| T01 | Inisialisasi project Flutter, dependency, struktur `lib/` sesuai ARCHITECTURE §4, `main.dart` + `app.dart`, izin Android (kamera, lokasi, notifikasi) di `AndroidManifest.xml` | Must | — | CP0 | DONE |
+| T02 | GitHub: repo, tambah 2 collaborator, `.gitignore`, proteksi `main`, template PR | Must | — | CP0 | DONE |
+| T03a | Supabase tahap 1: project, migrasi skema (ARCH §5), RLS dasar (baca layanan/add-on/`app_settings`, profiles milik sendiri), `seed.sql` (5 layanan + 4 add-on sesuai PRD §7.3; `app_settings` termasuk `biaya_jarak_maks`, `persetujuan_biaya_menit`, `jadwal_min_jam = 2`). **Kara memverifikasi koordinat titik pusat di Google Maps sebelum seed** | Must | T01 | CP1 | DONE |
+| T03b | Supabase tahap 2: RLS lengkap (ARCH §6) + policy storage, view `orders_public` & `mitra_public`, seluruh RPC di ARCH §5.14 (`buat_order`, `batalkan_order_pelanggan`, `ambil_order`, `ubah_status_order`, `batalkan_order_mitra`, `ajukan_biaya_tambahan`, `putuskan_biaya_tambahan`, `konfirmasi_pembayaran`, `ajukan_komplain`, `tanggapi_komplain`, `expire_stale_orders`, `server_time`), trigger (validasi transisi, `rating_rata`, `order_status_history`, `handle_new_user`), bucket, akun Admin | Must | T03a | CP2 | DONE |
+| T04 | Core bersama, dibagikan lebih dulu sebagai **K1** (RENCANA_KERJA, Kamis 10.30, branch `feat/core-foundation`): `core/theme/*` (4 file), 13 widget reusable DESIGN_SYSTEM §8, seluruh `lib/models/*` (16 file termasuk model draft/cache lokal, ARCH §4), `app_router` (semua nama route + role guard + screen placeholder) dan `app.dart` (`MultiProvider` kosong). Menyusul sebelum CP1: `env`, `supabase_client`, `validators`, `formatters`, `price_calculator` (estimasi + total maksimal, ARCH §8), `database_helper` (skema ARCH §10) | Must | T01 | CP1 | DONE |
 
 ### 3.2 Screen Universal (Kara)
 
 | ID | Task | Prioritas | Bergantung pada | Target | Status |
 |---|---|---|---|---|---|
-| T05 | Screen 1 Splash + cek sesi & role | Must | T04 | CP2 | TODO |
-| T06 | Screen 2 Login | Must | T04 | CP2 | TODO |
-| T07 | Screen 3 Register Pelanggan | Must | T04 | CP3 | DOING |
-| T08 | Screen 4 Register Mitra + upload dokumen + rekening (+ kirim ulang dokumen bila ditolak) | Must | T03a, T04 | CP3 | DOING |
-| T09 | Screen 5 Lupa Password | Should | T04 | CP3 | DOING |
-| T10 | Screen 22 Profil & Pengaturan + S&K | Must | T04 | CP4 | DOING |
+| T05 | Screen 1 Splash + cek sesi & role | Must | T04 | CP2 | DONE |
+| T06 | Screen 2 Login | Must | T04 | CP2 | DONE |
+| T07 | Screen 3 Register Pelanggan | Must | T04 | CP3 | DONE |
+| T08 | Screen 4 Register Mitra + upload dokumen + rekening (+ kirim ulang dokumen bila ditolak) | Must | T03a, T04 | CP3 | DONE |
+| T09 | Screen 5 Lupa Password | Should | T04 | CP3 | DONE |
+| T10 | Screen 22 Profil & Pengaturan + S&K | Must | T04 | CP4 | DONE |
 
 ### 3.3 Sisi Pelanggan (Syaeful)
 
 | ID | Task | Prioritas | Bergantung pada | Target | Status |
 |---|---|---|---|---|---|
-| T11 | Screen 6 Home Pelanggan (+ kartu order aktif → Screen 10) | Must | T03a, T04 | CP2 | DOING |
-| T12 | Screen 7 Detail Layanan | Must | T11 | CP2 | DOING |
-| T13 | Screen 8 Form Order + GPS + foto + `draft_dao` (SQLite) + validasi sesuai ARCH §3.1 (radius, jadwal ≥ 2 jam, luas/durasi) | Must | T03b (`buat_order`), T04 | CP3 | DOING |
-| T14 | Screen 9 Ringkasan Estimasi (harga pokok + add-on, batas maks. biaya jarak, total maksimal) + konfirmasi order | Must | T13 | CP3 | DOING |
-| T15 | Screen 10 Timeline + rating mitra + dialog persetujuan biaya + dialog komplain (sejak `diambil_mitra`) + batal | Must | T14, T19 | CP4 | DOING |
-| T16 | Screen 11 Pembayaran COD/Transfer + upload bukti | Must | T15 | CP4 | DOING |
-| T17 | Screen 12 Rating & Ulasan | Should | T15 | CP4 | DOING |
-| T18 | Screen 13 Riwayat + `history_cache_dao` + banner offline | Must | T04 | CP3 | DOING |
+| T11 | Screen 6 Home Pelanggan (+ kartu order aktif → Screen 10) | Must | T03a, T04 | CP2 | DONE |
+| T12 | Screen 7 Detail Layanan | Must | T11 | CP2 | DONE |
+| T13 | Screen 8 Form Order + GPS + foto + `draft_dao` (SQLite) + validasi sesuai ARCH §3.1 (radius, jadwal ≥ 2 jam, luas/durasi) | Must | T03b (`buat_order`), T04 | CP3 | DONE |
+| T14 | Screen 9 Ringkasan Estimasi (harga pokok + add-on, batas maks. biaya jarak, total maksimal) + konfirmasi order | Must | T13 | CP3 | DONE |
+| T15 | Screen 10 Timeline + rating mitra + dialog persetujuan biaya + dialog komplain (sejak `diambil_mitra`) + batal | Must | T14, T19 | CP4 | DONE |
+| T16 | Screen 11 Pembayaran COD/Transfer + upload bukti | Must | T15 | CP4 | DONE |
+| T17 | Screen 12 Rating & Ulasan | Should | T15 | CP4 | DONE |
+| T18 | Screen 13 Riwayat + `history_cache_dao` + banner offline | Must | T04 | CP3 | DONE |
 
 ### 3.4 Sisi Mitra & Admin (Rona)
 
 | ID | Task | Prioritas | Bergantung pada | Target | Status |
 |---|---|---|---|---|---|
-| T19 | `core/notif/notification_service.dart`: local notification + polling, 3 event (order masuk, status berubah, persetujuan biaya) | Should | T01 | CP2 | TODO |
-| T20 | `core/utils/image_watermark.dart`: watermark teks waktu server (diterima sebagai parameter dari repository, via RPC `server_time`) + kode order, format DESIGN_SYSTEM §10 | Must | T01 | CP2 | TODO |
-| T21 | Screen 14 Dashboard Mitra: toggle online, daftar order (`orders_public`), state menunggu verifikasi / ditolak (+alasan) / ditangguhkan | Must | T03b (view), T19 | CP3 | TODO |
-| T22 | Screen 15 Detail Order + ambil atomik (kirim GPS mitra) + ubah status + konfirmasi pembayaran + batal mitra | Must | T03b (RPC), T21 | CP3 | TODO |
-| T23 | Screen 16 Halaman Kerja: foto sebelum/sesudah + watermark | Must | T20, T22 | CP4 | TODO |
-| T24 | Screen 17 Ajukan Biaya Tambahan | Should | T22 | CP4 | TODO |
-| T25 | Screen 18 Pendapatan, Rating & Riwayat Mitra | Should | T22 | CP4 | TODO |
-| T26 | Screen 19 Admin Verifikasi Mitra (+suspend/aktifkan) | Must | T03b, T08 | CP4 | TODO |
-| T27 | Screen 20 Admin Kelola Layanan & Add-on | Must | T03a | CP2 | TODO |
-| T28 | Screen 21 Admin Monitoring Transaksi & Komplain | Should | T03b | CP4 | TODO |
+| T19 | `core/notif/notification_service.dart`: local notification + polling, 3 event (order masuk, status berubah, persetujuan biaya) | Should | T01 | CP2 | DONE |
+| T20 | `core/utils/image_watermark.dart`: watermark teks waktu server (diterima sebagai parameter dari repository, via RPC `server_time`) + kode order, format DESIGN_SYSTEM §10 | Must | T01 | CP2 | DONE |
+| T21 | Screen 14 Dashboard Mitra: toggle online, daftar order (`orders_public`), state menunggu verifikasi / ditolak (+alasan) / ditangguhkan | Must | T03b (view), T19 | CP3 | DONE |
+| T22 | Screen 15 Detail Order + ambil atomik (kirim GPS mitra) + ubah status + konfirmasi pembayaran + batal mitra | Must | T03b (RPC), T21 | CP3 | DONE |
+| T23 | Screen 16 Halaman Kerja: foto sebelum/sesudah + watermark | Must | T20, T22 | CP4 | DONE |
+| T24 | Screen 17 Ajukan Biaya Tambahan | Should | T22 | CP4 | DONE |
+| T25 | Screen 18 Pendapatan, Rating & Riwayat Mitra | Should | T22 | CP4 | DONE |
+| T26 | Screen 19 Admin Verifikasi Mitra (+suspend/aktifkan) | Must | T03b, T08 | CP4 | DONE |
+| T27 | Screen 20 Admin Kelola Layanan & Add-on | Must | T03a | CP2 | DONE |
+| T28 | Screen 21 Admin Monitoring Transaksi & Komplain | Should | T03b | CP4 | DONE |
 
 ### 3.5 Dokumen, Rilis, dan Pengumpulan
 
@@ -152,7 +152,7 @@
 | `README.md`, `docs/` (kecuali di bawah) | Kara | |
 | `docs/FORM_RANCANGAN.md`, berkas laporan PDF | Syaeful | |
 | `docs/ai-log/<NIM>.md` | Pemilik NIM | |
-| `lib/features/payment/payment_repository` | Syaeful | Rona memakainya lewat provider (T22), tidak membuat repository pembayaran sendiri |
+| `lib/features/customer/payment/customer_payment_repository.dart` | Syaeful | Rona memakainya lewat provider (T22), tidak membuat repository pembayaran sendiri |
 
 ---
 

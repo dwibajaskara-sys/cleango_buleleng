@@ -153,12 +153,10 @@ lib/
 │       ├── draft_dao.dart            # draft order
 │       └── history_cache_dao.dart    # cache riwayat
 ├── features/
-│   ├── auth/        (screen/, provider/auth_provider.dart, repository/auth_repository.dart)
-│   ├── customer/    (home/, order/, provider/, repository/)
+│   ├── auth/        (screen/, provider/, repository/)
+│   ├── customer/    (home/, order/, payment/, rating/, history/, provider/, repository/)
 │   ├── mitra/       (dashboard/, order/, work/, earnings/, provider/, repository/)
-│   ├── admin/       (verify_mitra/, services/, monitoring/, provider/, repository/)
-│   ├── payment/     (screen/, provider/, repository/)
-│   └── history/     (screen/, provider/, repository/)
+│   └── admin/       (verify_mitra/, services/, monitoring/, provider/, repository/)
 └── models/
     ├── profile.dart
     ├── service.dart
@@ -167,6 +165,8 @@ lib/
     ├── order_public.dart             # view orders_public
     ├── order_addon.dart
     ├── order_status_history.dart
+    ├── order_history_entry.dart     # cache entry: order Supabase atau ringkasan offline
+    ├── draft_order.dart             # draft lokal SQLite
     ├── payment.dart
     ├── rating.dart
     ├── complaint.dart
