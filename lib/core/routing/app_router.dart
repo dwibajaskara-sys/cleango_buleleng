@@ -19,6 +19,14 @@ import '../../features/customer/history/customer_order_history_repository.dart';
 import '../../features/customer/history/customer_order_history_screen.dart';
 import '../../features/customer/repository/customer_home_repository.dart';
 import '../../features/customer/repository/customer_service_detail_repository.dart';
+import '../../features/mitra/dashboard/mitra_dashboard_screen.dart';
+import '../../features/mitra/order/mitra_order_detail_screen.dart';
+import '../../features/mitra/work/mitra_work_screen.dart';
+import '../../features/mitra/work/mitra_additional_cost_screen.dart';
+import '../../features/admin/verify_mitra/admin_verify_mitra_screen.dart';
+import '../../features/admin/services/admin_manage_services_screen.dart';
+import '../../features/admin/monitoring/admin_monitoring_screen.dart';
+import '../../features/mitra/earnings/mitra_earnings_screen.dart';
 import '../../features/auth/screen/login_screen.dart';
 import '../../features/auth/screen/lupa_password_screen.dart';
 import '../../features/auth/screen/mitra_document_picker.dart';
@@ -206,37 +214,14 @@ class AppRouter {
     },
 
     // --- Mitra & Admin (Rona) ---
-    AppRoutes.mitraDashboard: (_) => const AppRoutePlaceholder(
-      screenNumber: 14,
-      title: 'Dashboard Mitra',
-      description: 'Status verifikasi mitra akan ditampilkan di halaman ini.',
-    ),
-    AppRoutes.mitraOrderDetail: (_) => const AppRoutePlaceholder(
-      screenNumber: 15,
-      title: 'Detail Order Mitra',
-    ),
-    AppRoutes.mitraWork: (_) =>
-        const AppRoutePlaceholder(screenNumber: 16, title: 'Halaman Kerja'),
-    AppRoutes.additionalCost: (_) => const AppRoutePlaceholder(
-      screenNumber: 17,
-      title: 'Ajukan Biaya Tambahan',
-    ),
-    AppRoutes.mitraEarnings: (_) => const AppRoutePlaceholder(
-      screenNumber: 18,
-      title: 'Pendapatan, Rating, dan Riwayat Mitra',
-    ),
-    AppRoutes.adminVerifyMitra: (_) => const AppRoutePlaceholder(
-      screenNumber: 19,
-      title: 'Admin: Verifikasi Mitra',
-    ),
-    AppRoutes.adminManageServices: (_) => const AppRoutePlaceholder(
-      screenNumber: 20,
-      title: 'Admin: Kelola Layanan dan Tarif',
-    ),
-    AppRoutes.adminMonitoring: (_) => const AppRoutePlaceholder(
-      screenNumber: 21,
-      title: 'Admin: Monitoring dan Komplain',
-    ),
+    AppRoutes.mitraDashboard: (_) => const MitraDashboardScreen(),
+    AppRoutes.mitraOrderDetail: (_) => const MitraOrderDetailScreen(),
+    AppRoutes.mitraWork: (_) => const MitraWorkScreen(),
+    AppRoutes.additionalCost: (_) => const MitraAdditionalCostScreen(),
+    AppRoutes.mitraEarnings: (_) => const MitraEarningsScreen(),
+    AppRoutes.adminVerifyMitra: (_) => const AdminVerifyMitraScreen(),
+    AppRoutes.adminManageServices: (_) => const AdminManageServicesScreen(),
+    AppRoutes.adminMonitoring: (_) => const AdminMonitoringScreen(),
   };
 
   static String homeRouteForProfile(Profile? profile) {
