@@ -20,6 +20,7 @@ import '../../features/customer/history/customer_order_history_screen.dart';
 import '../../features/customer/repository/customer_home_repository.dart';
 import '../../features/customer/repository/customer_service_detail_repository.dart';
 import '../../features/auth/screen/login_screen.dart';
+import '../../features/auth/screen/lupa_password_screen.dart';
 import '../../features/auth/screen/mitra_document_picker.dart';
 import '../../features/auth/screen/register_pelanggan_screen.dart';
 import '../../features/auth/screen/register_mitra_screen.dart';
@@ -74,8 +75,7 @@ class AppRouter {
       isDocumentResubmission: true,
       documentPicker: ImagePickerMitraDocumentPicker(),
     ),
-    AppRoutes.forgotPassword: (_) =>
-        const AppRoutePlaceholder(screenNumber: 5, title: 'Lupa Password'),
+    AppRoutes.forgotPassword: (_) => const LupaPasswordScreen(),
 
     AppRoutes.profileSettings: (_) => const AppRoutePlaceholder(
       screenNumber: 22,

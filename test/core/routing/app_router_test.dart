@@ -28,6 +28,7 @@ void main() {
       expect(AppRouter.routes.keys, contains(AppRoutes.adminMonitoring));
       expect(AppRouter.routes.keys, contains(AppRoutes.registerMitra));
       expect(AppRouter.routes.keys, contains(AppRoutes.mitraResubmitDocuments));
+      expect(AppRouter.routes.keys, contains(AppRoutes.forgotPassword));
     });
 
     test('routes a missing profile to Login', () {

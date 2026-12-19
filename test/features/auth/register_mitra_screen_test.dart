@@ -54,6 +54,9 @@ class _FakeAuthDataSource implements AuthDataSource {
       null;
 
   @override
+  Future<void> resetPassword(String email) async {}
+
+  @override
   Future<Session?> signUpPelanggan({
     required String nama,
     required String noHp,

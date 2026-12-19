@@ -95,6 +95,37 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> kirimResetPassword(String email) async {
+    loading = true;
+    error = null;
+    notifyListeners();
+
+    try {
+      await _repository.resetPassword(email.trim());
+      return true;
+    } on AuthRetryableFetchException {
+      error = _connectionError;
+      return false;
+    } on AuthException catch (exception) {
+      error = exception.statusCode == '429'
+          ? 'Terlalu banyak permintaan. Silakan coba beberapa saat lagi.'
+          : _passwordResetError;
+      return false;
+    } on SocketException {
+      error = _connectionError;
+      return false;
+    } on TimeoutException {
+      error = _connectionError;
+      return false;
+    } on Exception {
+      error = _passwordResetError;
+      return false;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
   Future<bool> registerPelanggan({
     required String nama,
     required String noHp,
@@ -389,6 +420,8 @@ class AuthProvider extends ChangeNotifier {
       'Tidak dapat terhubung. Periksa koneksi internet, lalu coba lagi.';
   static const _documentUploadError =
       'Dokumen gagal diunggah. Periksa koneksi, format, dan ukuran berkas.';
+  static const _passwordResetError =
+      'Tautan reset belum dapat dikirim. Silakan coba lagi nanti.';
 
   String _authErrorMessage(
     AuthException exception, {

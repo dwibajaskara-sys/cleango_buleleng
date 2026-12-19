@@ -17,6 +17,8 @@ abstract interface class AuthDataSource {
 
   Future<Session?> signInWithPassword(String email, String password);
 
+  Future<void> resetPassword(String email);
+
   Future<Session?> signUpPelanggan({
     required String nama,
     required String noHp,
@@ -67,6 +69,11 @@ class AuthRepository implements AuthDataSource {
       password: password,
     );
     return response.session;
+  }
+
+  @override
+  Future<void> resetPassword(String email) async {
+    await _client.auth.resetPasswordForEmail(email);
   }
 
   @override
