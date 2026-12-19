@@ -1,0 +1,152 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/routing/app_router.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/utils/validators.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_snackbar.dart';
+import '../../../core/widgets/app_text_field.dart';
+import '../provider/auth_provider.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    final authProvider = context.read<AuthProvider>();
+    final isAuthenticated = await authProvider.login(
+      _emailController.text,
+      _passwordController.text,
+    );
+    if (!mounted) {
+      return;
+    }
+
+    if (!isAuthenticated) {
+      final message = authProvider.error;
+      if (message != null) {
+        AppSnackBar.showError(context, message);
+      }
+      return;
+    }
+
+    final destination = AppRouter.homeRouteForProfile(authProvider.profile);
+    Navigator.of(context).pushReplacementNamed<void, void>(destination);
+  }
+
+  void _openRoute(String route) {
+    Navigator.of(context).pushNamed<void>(route);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final authProvider = context.watch<AuthProvider>();
+
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.cleaning_services_outlined,
+                      color: Theme.of(context).colorScheme.primary,
+                      size: AppSpacing.xl * 2.5,
+                      semanticLabel: 'Logo CleanGo',
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'CleanGo Buleleng',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'Masuk untuk melanjutkan',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    AppTextField(
+                      label: 'Email',
+                      controller: _emailController,
+                      validator: Validators.email,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    AppTextField(
+                      label: 'Kata sandi',
+                      controller: _passwordController,
+                      validator: Validators.requiredField,
+                      obscureText: true,
+                      textInputAction: TextInputAction.done,
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    AppButton(
+                      label: 'Masuk',
+                      fullWidth: true,
+                      isLoading: authProvider.loading,
+                      onPressed: authProvider.loading ? null : _submit,
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    AppButton(
+                      label: 'Lupa Password?',
+                      variant: AppButtonVariant.text,
+                      fullWidth: true,
+                      onPressed: () => _openRoute(AppRoutes.forgotPassword),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Text(
+                      'Belum punya akun?',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    AppButton(
+                      label: 'Daftar sebagai Pelanggan',
+                      variant: AppButtonVariant.text,
+                      fullWidth: true,
+                      onPressed: () => _openRoute(AppRoutes.registerCustomer),
+                    ),
+                    AppButton(
+                      label: 'Daftar sebagai Mitra',
+                      variant: AppButtonVariant.text,
+                      fullWidth: true,
+                      onPressed: () => _openRoute(AppRoutes.registerMitra),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../models/profile.dart';
 import '../repository/auth_repository.dart';
@@ -38,8 +39,85 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  Future<bool> login(String email, String password) async {
+    loading = true;
+    error = null;
+    profile = null;
+    isAuthenticated = false;
+    notifyListeners();
+
+    try {
+      final session = await _repository.signInWithPassword(
+        email.trim(),
+        password,
+      );
+      if (session == null) {
+        error = 'Sesi masuk tidak berhasil dibuat. Silakan coba lagi.';
+        return false;
+      }
+
+      final signedInProfile = await _repository.getProfile(session.user.id);
+      if (signedInProfile == null) {
+        error =
+            'Profil atau peran akun tidak ditemukan. Silakan hubungi admin.';
+        return false;
+      }
+
+      profile = signedInProfile;
+      isAuthenticated = true;
+      return true;
+    } on AuthRetryableFetchException {
+      error = _connectionError;
+      return false;
+    } on AuthException catch (exception) {
+      error = _authErrorMessage(exception);
+      return false;
+    } on PostgrestException {
+      error = _connectionError;
+      return false;
+    } on FormatException {
+      error = 'Peran akun tidak dikenal. Silakan hubungi admin.';
+      return false;
+    } on StateError {
+      error = 'Layanan masuk belum siap. Silakan coba lagi.';
+      return false;
+    } on Exception {
+      error = _connectionError;
+      return false;
+    } finally {
+      loading = false;
+      notifyListeners();
+    }
+  }
+
   static const _sessionCheckError =
       'Tidak dapat memeriksa sesi. Periksa koneksi internet, lalu coba lagi.';
+  static const _connectionError =
+      'Tidak dapat terhubung. Periksa koneksi internet, lalu coba lagi.';
+
+  String _authErrorMessage(AuthException exception) {
+    switch (exception.code) {
+      case 'invalid_credentials':
+        return 'Email atau kata sandi salah. Periksa kembali lalu coba lagi.';
+      case 'email_not_confirmed':
+        return 'Email belum dikonfirmasi. Silakan konfirmasi email Anda.';
+      case 'user_banned':
+        return 'Akun tidak dapat digunakan. Silakan hubungi admin.';
+      case 'over_request_rate_limit':
+        return 'Terlalu banyak percobaan. Silakan coba beberapa saat lagi.';
+      case 'invalid_jwt':
+      case 'session_not_found':
+        return 'Sesi tidak valid. Silakan masuk kembali.';
+    }
+
+    if (exception.statusCode == '400') {
+      return 'Email atau kata sandi salah. Periksa kembali lalu coba lagi.';
+    }
+    if (exception.statusCode == '429') {
+      return 'Terlalu banyak percobaan. Silakan coba beberapa saat lagi.';
+    }
+    return 'Login gagal. Periksa data Anda dan coba lagi.';
+  }
 
   void _clearSession() {
     error = null;

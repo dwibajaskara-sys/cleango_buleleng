@@ -6,6 +6,8 @@ import '../../../models/profile.dart';
 abstract interface class AuthDataSource {
   Future<Session?> getCurrentSession();
 
+  Future<Session?> signInWithPassword(String email, String password);
+
   Future<Profile?> getProfile(String uid);
 }
 
@@ -21,6 +23,15 @@ class AuthRepository implements AuthDataSource {
 
   @override
   Future<Session?> getCurrentSession() async => _client.auth.currentSession;
+
+  @override
+  Future<Session?> signInWithPassword(String email, String password) async {
+    final response = await _client.auth.signInWithPassword(
+      email: email,
+      password: password,
+    );
+    return response.session;
+  }
 
   @override
   Future<Profile?> getProfile(String uid) async {
