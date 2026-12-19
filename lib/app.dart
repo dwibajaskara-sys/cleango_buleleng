@@ -1,11 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'core/config/supabase_client.dart';
+import 'core/notif/notification_service.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_spacing.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_typography.dart';
+import 'features/mitra/order/mitra_location_service.dart';
+import 'features/mitra/provider/mitra_dashboard_provider.dart';
+import 'features/mitra/provider/mitra_order_detail_provider.dart';
+import 'features/mitra/provider/mitra_work_provider.dart';
+import 'features/mitra/repository/mitra_dashboard_repository.dart';
+import 'features/mitra/repository/mitra_order_repository.dart';
+import 'features/mitra/repository/mitra_work_repository.dart';
+import 'features/mitra/work/mitra_work_photo_picker.dart';
+import 'features/mitra/provider/mitra_additional_cost_provider.dart';
+import 'features/mitra/repository/mitra_additional_cost_repository.dart';
+import 'features/admin/provider/admin_verify_mitra_provider.dart';
+import 'features/admin/repository/admin_verify_mitra_repository.dart';
+import 'features/admin/provider/admin_manage_services_provider.dart';
+import 'features/admin/repository/admin_manage_services_repository.dart';
+import 'features/admin/provider/admin_monitoring_provider.dart';
+import 'features/admin/repository/admin_monitoring_repository.dart';
+import 'features/mitra/provider/mitra_earnings_provider.dart';
+import 'features/mitra/repository/mitra_earnings_repository.dart';
 
 class CleanGoApp extends StatelessWidget {
   const CleanGoApp({super.key, this.showSupabaseConfigWarning = false});
@@ -19,7 +39,50 @@ class CleanGoApp extends StatelessWidget {
         // --- Universal (Kara) ---
         Provider<bool>.value(value: true), // Placeholder K1.
         // --- Pelanggan (Syaeful) ---
-        // --- Mitra & Admin (Rona) ---
+                // --- Mitra & Admin (Rona) ---
+        ChangeNotifierProvider<MitraDashboardProvider>(
+          create: (_) => MitraDashboardProvider(
+            repository: MitraDashboardRepository(AppSupabase.client),
+            notificationService: NotificationService.instance,
+          ),
+        ),
+        ChangeNotifierProvider<MitraOrderDetailProvider>(
+          create: (_) => MitraOrderDetailProvider(
+            repository: MitraOrderRepository(AppSupabase.client),
+            locationService: const MitraLocationService(),
+          ),
+        ),
+        ChangeNotifierProvider<MitraWorkProvider>(
+          create: (_) => MitraWorkProvider(
+            repository: MitraWorkRepository(AppSupabase.client),
+            photoPicker: MitraWorkPhotoPicker(),
+          ),
+        ),
+        ChangeNotifierProvider<MitraAdditionalCostProvider>(
+          create: (_) => MitraAdditionalCostProvider(
+            repository: MitraAdditionalCostRepository(AppSupabase.client),
+          ),
+        ),
+        ChangeNotifierProvider<AdminVerifyMitraProvider>(
+          create: (_) => AdminVerifyMitraProvider(
+            repository: AdminVerifyMitraRepository(AppSupabase.client),
+          ),
+        ),
+        ChangeNotifierProvider<AdminManageServicesProvider>(
+          create: (_) => AdminManageServicesProvider(
+            repository: AdminManageServicesRepository(AppSupabase.client),
+          ),
+        ),
+        ChangeNotifierProvider<AdminMonitoringProvider>(
+          create: (_) => AdminMonitoringProvider(
+            repository: AdminMonitoringRepository(AppSupabase.client),
+          ),
+        ),
+        ChangeNotifierProvider<MitraEarningsProvider>(
+          create: (_) => MitraEarningsProvider(
+            repository: MitraEarningsRepository(AppSupabase.client),
+          ),
+        ),
       ],
       child: MaterialApp(
         title: 'CleanGo Buleleng',
