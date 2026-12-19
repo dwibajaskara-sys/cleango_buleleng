@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:sqflite/sqflite.dart';
 
 import '../../models/draft_order.dart';
@@ -10,6 +11,8 @@ class DraftDao {
   final DatabaseHelper _databaseHelper;
 
   Future<DraftOrder?> getByUserId(String userId) async {
+    if (kIsWeb) return null;
+
     final database = await _databaseHelper.database;
     final rows = await database.query(
       'draft_order',
@@ -21,6 +24,8 @@ class DraftDao {
   }
 
   Future<void> save(DraftOrder draft) async {
+    if (kIsWeb) return;
+
     final database = await _databaseHelper.database;
     await database.insert(
       'draft_order',
@@ -30,6 +35,8 @@ class DraftDao {
   }
 
   Future<void> deleteForUser(String userId) async {
+    if (kIsWeb) return;
+
     final database = await _databaseHelper.database;
     await database.delete(
       'draft_order',

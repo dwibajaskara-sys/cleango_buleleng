@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -22,6 +21,7 @@ import '../../../models/draft_order.dart';
 import '../../../models/service.dart';
 import '../../../models/service_addon.dart';
 import 'customer_order_form_data.dart';
+import 'order_photo_data.dart';
 import 'order_form_device_services.dart';
 import '../provider/customer_order_form_provider.dart';
 
@@ -818,7 +818,7 @@ class _LoadedCustomerOrderFormState extends State<_LoadedCustomerOrderForm> {
         Text(
           photoPath == null
               ? 'Foto lokasi wajib diambil sebelum melanjutkan.'
-              : 'Foto tersimpan: ${photoPath.split(Platform.pathSeparator).last}',
+              : 'Foto tersimpan: ${OrderPhotoData.displayName(photoPath)}',
         ),
         const SizedBox(height: AppSpacing.sm),
         AppButton(

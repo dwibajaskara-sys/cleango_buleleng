@@ -9,6 +9,7 @@ import '../../../core/widgets/app_dialog.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/loading_state.dart';
+import '../../../core/widgets/refresh_button.dart';
 import '../../../models/service.dart';
 import 'customer_order_form_data.dart';
 import 'customer_order_summary_data.dart';
@@ -48,7 +49,10 @@ class _CustomerOrderSummaryScreenState
     if (provider.state == CustomerOrderSummaryState.error ||
         provider.summary == null) {
       return Scaffold(
-        appBar: const _SummaryAppBar(),
+        appBar: _SummaryAppBar(
+          onRefresh: () => provider.load(widget.submission),
+          isRefreshing: provider.state == CustomerOrderSummaryState.loading,
+        ),
         body: ErrorState(
           message: provider.error == null
               ? 'Data estimasi harga tidak tersedia.'
@@ -134,7 +138,10 @@ class _LoadedCustomerOrderSummaryState
     final service = submission.service;
 
     return Scaffold(
-      appBar: const _SummaryAppBar(),
+      appBar: _SummaryAppBar(
+        onRefresh: () => provider.load(submission),
+        isRefreshing: provider.state == CustomerOrderSummaryState.loading,
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -306,11 +313,19 @@ class _SummaryRow extends StatelessWidget {
 }
 
 class _SummaryAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _SummaryAppBar();
+  const _SummaryAppBar({this.onRefresh, this.isRefreshing = false});
+
+  final VoidCallback? onRefresh;
+  final bool isRefreshing;
 
   @override
-  Widget build(BuildContext context) =>
-      AppBar(title: const Text('Ringkasan Estimasi'));
+  Widget build(BuildContext context) => AppBar(
+    title: const Text('Ringkasan Estimasi'),
+    actions: [
+      if (onRefresh != null)
+        RefreshButton(onPressed: onRefresh!, isLoading: isRefreshing),
+    ],
+  );
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);

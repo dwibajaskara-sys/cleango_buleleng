@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/local_db/draft_dao.dart';
@@ -11,6 +12,7 @@ import '../../../models/order.dart';
 import '../../../models/service.dart';
 import 'customer_order_form_data.dart';
 import 'customer_order_summary_data.dart';
+import 'order_photo_data.dart';
 
 class CustomerOrderSummaryRepository implements CustomerOrderSummaryDataSource {
   CustomerOrderSummaryRepository(this._client, this._draftDao);
@@ -74,36 +76,63 @@ class CustomerOrderSummaryRepository implements CustomerOrderSummaryDataSource {
     OrderFormSubmission submission,
   ) async {
     final user = _requireSignedInUser();
-    final localPhoto = File(submission.fotoLokasiPath);
-    if (!await localPhoto.exists()) {
-      throw FileSystemException(
-        'Foto lokasi tidak ditemukan. Silakan kembali ke form dan ambil ulang.',
+    final webPhoto = OrderPhotoData.decodeWebPhoto(submission.fotoLokasiPath);
+    File? localPhoto;
+    final ImageUploadFileType photoType;
+    if (webPhoto != null) {
+      if (webPhoto.bytes.lengthInBytes > ImageUploadFileType.maximumSizeBytes) {
+        throw StateError(
+          'Ukuran foto melebihi batas 5 MB. Silakan ambil ulang foto lokasi.',
+        );
+      }
+      photoType = webPhoto.fileType;
+    } else {
+      if (kIsWeb) {
+        throw StateError(
+          'Foto Web tidak tersedia. Silakan ambil ulang foto lokasi.',
+        );
+      }
+      localPhoto = File(submission.fotoLokasiPath);
+      if (!await localPhoto.exists()) {
+        throw FileSystemException(
+          'Foto lokasi tidak ditemukan. Silakan kembali ke form dan ambil ulang.',
+          submission.fotoLokasiPath,
+        );
+      }
+      final photoSizeBytes = await localPhoto.length();
+      if (photoSizeBytes > ImageUploadFileType.maximumSizeBytes) {
+        throw StateError(
+          'Ukuran foto melebihi batas 5 MB. Silakan ambil ulang foto lokasi.',
+        );
+      }
+      photoType = ImageUploadFileType.fromPath(
         submission.fotoLokasiPath,
-      );
-    }
-    final photoSizeBytes = await localPhoto.length();
-    if (photoSizeBytes > ImageUploadFileType.maximumSizeBytes) {
-      throw StateError(
-        'Ukuran foto melebihi batas 5 MB. Silakan ambil ulang foto lokasi.',
+        label: 'foto lokasi',
       );
     }
 
-    final photoType = ImageUploadFileType.fromPath(
-      submission.fotoLokasiPath,
-      label: 'foto lokasi',
-    );
     final uploadedPath =
         '${user.id}/${UuidGenerator.v4()}/lokasi.${photoType.extension}';
-    await _client.storage
-        .from(_orderPhotosBucket)
-        .upload(
-          uploadedPath,
-          localPhoto,
-          fileOptions: FileOptions(
-            contentType: photoType.contentType,
-            upsert: false,
-          ),
-        );
+    final storage = _client.storage.from(_orderPhotosBucket);
+    if (webPhoto != null) {
+      await storage.uploadBinary(
+        uploadedPath,
+        webPhoto.bytes,
+        fileOptions: FileOptions(
+          contentType: photoType.contentType,
+          upsert: false,
+        ),
+      );
+    } else {
+      await storage.upload(
+        uploadedPath,
+        localPhoto!,
+        fileOptions: FileOptions(
+          contentType: photoType.contentType,
+          upsert: false,
+        ),
+      );
+    }
 
     final Object? response;
     try {
@@ -138,7 +167,7 @@ class CustomerOrderSummaryRepository implements CustomerOrderSummaryDataSource {
     Object? cleanupError;
     try {
       await _draftDao.deleteForUser(user.id);
-      if (await localPhoto.exists()) {
+      if (localPhoto != null && await localPhoto.exists()) {
         await localPhoto.delete();
       }
     } catch (error) {

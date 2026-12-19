@@ -1,10 +1,14 @@
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
+
+import '../../../core/utils/image_upload_file_type.dart';
+import 'order_photo_data.dart';
 
 abstract interface class ConnectivityStatusSource {
   Future<bool> currentStatus();
@@ -121,6 +125,19 @@ class CameraOrderLocationPhotoSource implements OrderLocationPhotoSource {
       return null;
     }
 
+    if (kIsWeb) {
+      final bytes = await capturedImage.readAsBytes();
+      if (bytes.isEmpty ||
+          bytes.lengthInBytes > ImageUploadFileType.maximumSizeBytes) {
+        throw StateError('Ukuran foto harus lebih dari 0 dan maksimal 5 MB.');
+      }
+      final fileType = ImageUploadFileType.fromPath(
+        capturedImage.name,
+        label: 'foto lokasi',
+      );
+      return OrderPhotoData.encodeWebPhoto(bytes: bytes, fileType: fileType);
+    }
+
     final directory = Directory(
       path.join((await _documentsDirectory()).path, 'order-photos'),
     );
@@ -139,10 +156,19 @@ class CameraOrderLocationPhotoSource implements OrderLocationPhotoSource {
   }
 
   @override
-  Future<bool> exists(String filePath) => File(filePath).exists();
+  Future<bool> exists(String filePath) async {
+    final webPhoto = OrderPhotoData.decodeWebPhoto(filePath);
+    if (webPhoto != null) {
+      return webPhoto.bytes.lengthInBytes <=
+          ImageUploadFileType.maximumSizeBytes;
+    }
+    if (kIsWeb) return false;
+    return File(filePath).exists();
+  }
 
   @override
   Future<void> delete(String filePath) async {
+    if (kIsWeb) return;
     final file = File(filePath);
     if (await file.exists()) {
       await file.delete();
