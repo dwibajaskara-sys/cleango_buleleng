@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -10,11 +12,17 @@ import 'package:cleango_buleleng/features/auth/screen/splash_screen.dart';
 import 'package:cleango_buleleng/models/profile.dart';
 
 class _FakeAuthDataSource implements AuthDataSource {
-  _FakeAuthDataSource({this.session, this.profile, this.failure});
+  _FakeAuthDataSource({
+    this.session,
+    this.profile,
+    this.failure,
+    this.profileFailure,
+  });
 
   final Session? session;
   final Profile? profile;
   final Object? failure;
+  final Object? profileFailure;
   String? requestedUid;
 
   @override
@@ -88,6 +96,9 @@ class _FakeAuthDataSource implements AuthDataSource {
   @override
   Future<Profile?> getProfile(String uid) async {
     requestedUid = uid;
+    if (profileFailure case final exception?) {
+      throw exception;
+    }
     if (failure case final exception?) {
       throw exception;
     }
@@ -180,7 +191,9 @@ void main() {
   testWidgets('kegagalan cek sesi menampilkan error dan tombol coba lagi', (
     tester,
   ) async {
-    final source = _FakeAuthDataSource(failure: StateError('offline'));
+    final source = _FakeAuthDataSource(
+      failure: const SocketException('offline'),
+    );
 
     await tester.pumpWidget(_app(AuthProvider(source)));
     await tester.pumpAndSettle();
@@ -195,4 +208,69 @@ void main() {
     expect(find.text('Tujuan Login'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  test('session check preserves Supabase profile query errors', () async {
+    final provider = AuthProvider(
+      _FakeAuthDataSource(
+        session: _session(),
+        profileFailure: PostgrestException(
+          message: 'Akses profil ditolak oleh kebijakan database.',
+        ),
+      ),
+    );
+
+    await provider.cekSesi();
+
+    expect(provider.error, 'Akses profil ditolak oleh kebijakan database.');
+    expect(provider.error, isNot(contains('koneksi internet')));
+  });
+
+  test(
+    'login preserves Supabase profile query errors instead of claiming offline',
+    () async {
+      final provider = AuthProvider(
+        _FakeAuthDataSource(
+          session: _session(),
+          profileFailure: PostgrestException(
+            message: 'Akses profil ditolak oleh kebijakan database.',
+          ),
+        ),
+      );
+
+      final signedIn = await provider.login('user@example.test', 'password');
+
+      expect(signedIn, isFalse);
+      expect(provider.error, 'Akses profil ditolak oleh kebijakan database.');
+      expect(provider.error, isNot(contains('koneksi internet')));
+    },
+  );
+
+  test(
+    'registration says the account may exist when profile query fails',
+    () async {
+      final provider = AuthProvider(
+        _FakeAuthDataSource(
+          session: _session(),
+          profileFailure: PostgrestException(
+            message: 'Profil tidak dapat dibaca.',
+          ),
+        ),
+      );
+
+      final registered = await provider.registerPelanggan(
+        nama: 'Pengguna',
+        noHp: '081234567890',
+        email: 'user@example.test',
+        password: 'password',
+      );
+
+      expect(registered, isFalse);
+      expect(
+        provider.error,
+        'Akun mungkin sudah dibuat, tetapi profil gagal dimuat: '
+        'Profil tidak dapat dibaca. Coba masuk sebelum mendaftar ulang.',
+      );
+      expect(provider.error, isNot(contains('koneksi internet')));
+    },
+  );
 }

@@ -32,12 +32,23 @@ class AuthProvider extends ChangeNotifier {
         profile = await _repository.getProfile(session.user.id);
         isAuthenticated = profile != null;
       }
+    } on AuthRetryableFetchException {
+      error = _sessionCheckError;
+    } on SocketException {
+      error = _sessionCheckError;
+    } on TimeoutException {
+      error = _sessionCheckError;
+    } on PostgrestException catch (exception) {
+      error = _postgrestError(
+        exception,
+        fallback: 'Profil gagal dimuat. Silakan coba lagi.',
+      );
     } on FormatException {
       _clearSession();
     } on StateError {
-      error = _sessionCheckError;
-    } on Exception {
-      error = _sessionCheckError;
+      error = 'Layanan sesi belum siap. Silakan coba lagi.';
+    } catch (_) {
+      error = 'Pemeriksaan sesi gagal. Silakan coba lagi.';
     } finally {
       loading = false;
       notifyListeners();
@@ -74,11 +85,20 @@ class AuthProvider extends ChangeNotifier {
     } on AuthRetryableFetchException {
       error = _connectionError;
       return false;
+    } on SocketException {
+      error = _connectionError;
+      return false;
+    } on TimeoutException {
+      error = _connectionError;
+      return false;
     } on AuthException catch (exception) {
       error = _authErrorMessage(exception);
       return false;
-    } on PostgrestException {
-      error = _connectionError;
+    } on PostgrestException catch (exception) {
+      error = _postgrestError(
+        exception,
+        fallback: 'Gagal memuat profil akun. Silakan coba lagi.',
+      );
       return false;
     } on FormatException {
       error = 'Peran akun tidak dikenal. Silakan hubungi admin.';
@@ -86,8 +106,8 @@ class AuthProvider extends ChangeNotifier {
     } on StateError {
       error = 'Layanan masuk belum siap. Silakan coba lagi.';
       return false;
-    } on Exception {
-      error = _connectionError;
+    } catch (_) {
+      error = 'Login gagal karena kendala tak terduga. Silakan coba lagi.';
       return false;
     } finally {
       loading = false;
@@ -170,8 +190,20 @@ class AuthProvider extends ChangeNotifier {
     } on AuthException catch (exception) {
       error = _authErrorMessage(exception, isRegistration: true);
       return false;
-    } on PostgrestException {
-      error = 'Profil akun gagal dimuat. Periksa koneksi, lalu coba lagi.';
+    } on SocketException {
+      error = _connectionError;
+      return false;
+    } on TimeoutException {
+      error = _connectionError;
+      return false;
+    } on PostgrestException catch (exception) {
+      final detail = _postgrestError(
+        exception,
+        fallback: 'Profil gagal dimuat.',
+      );
+      error =
+          'Akun mungkin sudah dibuat, tetapi profil gagal dimuat: $detail '
+          'Coba masuk sebelum mendaftar ulang.';
       return false;
     } on FormatException {
       error = 'Peran akun tidak dikenal. Silakan hubungi admin.';
@@ -179,8 +211,10 @@ class AuthProvider extends ChangeNotifier {
     } on StateError {
       error = 'Layanan pendaftaran belum siap. Silakan coba lagi.';
       return false;
-    } on Exception {
-      error = _connectionError;
+    } catch (_) {
+      error =
+          'Pendaftaran tidak dapat diselesaikan. Akun mungkin sudah dibuat; '
+          'coba masuk sebelum mendaftar ulang.';
       return false;
     } finally {
       loading = false;
@@ -260,8 +294,14 @@ class AuthProvider extends ChangeNotifier {
     } on StorageException {
       error = _documentUploadError;
       return false;
-    } on PostgrestException {
-      error = 'Dokumen gagal disimpan. Periksa koneksi, lalu coba lagi.';
+    } on PostgrestException catch (exception) {
+      final detail = _postgrestError(
+        exception,
+        fallback: 'Dokumen atau profil gagal diproses oleh Supabase.',
+      );
+      error =
+          'Akun mitra mungkin sudah dibuat. Detail: $detail '
+          'Coba masuk sebelum mendaftar ulang.';
       return false;
     } on SocketException {
       error = _connectionError;
@@ -278,8 +318,10 @@ class AuthProvider extends ChangeNotifier {
     } on StateError catch (exception) {
       error = exception.message;
       return false;
-    } on Exception {
-      error = _connectionError;
+    } catch (_) {
+      error =
+          'Pendaftaran mitra tidak dapat diselesaikan. Akun mungkin sudah '
+          'dibuat; coba masuk sebelum mendaftar ulang.';
       return false;
     } finally {
       loading = false;
@@ -422,6 +464,14 @@ class AuthProvider extends ChangeNotifier {
       'Dokumen gagal diunggah. Periksa koneksi, format, dan ukuran berkas.';
   static const _passwordResetError =
       'Tautan reset belum dapat dikirim. Silakan coba lagi nanti.';
+
+  String _postgrestError(
+    PostgrestException exception, {
+    required String fallback,
+  }) {
+    final message = exception.message.trim();
+    return message.isEmpty ? fallback : message;
+  }
 
   String _authErrorMessage(
     AuthException exception, {

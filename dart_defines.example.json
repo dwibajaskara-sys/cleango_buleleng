@@ -1,4 +1,10 @@
 {
   "SUPABASE_URL": "https://your-project.supabase.co",
-  "SUPABASE_ANON_KEY": "your-publishable-anon-key"
+  "SUPABASE_ANON_KEY": "your-publishable-anon-key",
+  "DEMO_PELANGGAN_EMAIL": "demo.pelanggan@example.com",
+  "DEMO_PELANGGAN_PASSWORD": "GANTI_PASSWORD_PELANGGAN",
+  "DEMO_MITRA_EMAIL": "demo.mitra@example.com",
+  "DEMO_MITRA_PASSWORD": "GANTI_PASSWORD_MITRA",
+  "DEMO_ADMIN_EMAIL": "demo.admin@example.com",
+  "DEMO_ADMIN_PASSWORD": "GANTI_PASSWORD_ADMIN"
 }

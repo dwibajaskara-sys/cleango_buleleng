@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,6 +8,7 @@ import '../../../core/utils/validators.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../../../core/widgets/app_text_field.dart';
+import 'demo_accounts.dart';
 import '../provider/auth_provider.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -56,6 +58,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _openRoute(String route) {
     Navigator.of(context).pushNamed<void>(route);
+  }
+
+  void _fillDemoAccount(DemoAccount account) {
+    setState(() {
+      _emailController.text = account.email;
+      _passwordController.text = account.password;
+    });
+    FocusScope.of(context).unfocus();
   }
 
   @override
@@ -115,6 +125,50 @@ class _LoginScreenState extends State<LoginScreen> {
                       isLoading: authProvider.loading,
                       onPressed: authProvider.loading ? null : _submit,
                     ),
+                    if (kDebugMode) ...[
+                      const SizedBox(height: AppSpacing.md),
+                      Card(
+                        child: ExpansionTile(
+                          title: const Text('Akun Demo'),
+                          subtitle: const Text('Hanya tampil saat debug'),
+                          childrenPadding: const EdgeInsets.fromLTRB(
+                            AppSpacing.lg,
+                            0,
+                            AppSpacing.lg,
+                            AppSpacing.lg,
+                          ),
+                          children: [
+                            for (final account in DemoAccounts.all) ...[
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  account.role,
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text('Email: ${account.email}'),
+                              ),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text('Kata sandi: ${account.password}'),
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              AppButton(
+                                label: 'Isi otomatis',
+                                variant: AppButtonVariant.secondary,
+                                fullWidth: true,
+                                onPressed: () => _fillDemoAccount(account),
+                              ),
+                              if (account != DemoAccounts.all.last)
+                                const Divider(height: AppSpacing.xl),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.sm),
                     AppButton(
                       label: 'Lupa Password?',

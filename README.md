@@ -42,7 +42,9 @@ flutter run -d chrome --dart-define-from-file=dart_defines.json
 ```
 
 Salin `dart_defines.example.json` menjadi `dart_defines.json`, lalu isi URL
-Supabase dan anon key milik tim di file lokal tersebut. **Jangan commit
+Supabase dan anon key milik tim di file lokal tersebut. Untuk panel akun demo
+saat debug, ganti nilai `DEMO_*_PASSWORD` dengan password user Auth yang dibuat
+di Dashboard. Email demo harus sama dengan email pada user Auth. **Jangan commit
 `dart_defines.json` atau `.env`.** Jangan pernah memasukkan `service_role` key
 ke aplikasi.
 

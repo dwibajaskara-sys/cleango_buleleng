@@ -7,6 +7,7 @@ import 'package:cleango_buleleng/core/routing/app_router.dart';
 import 'package:cleango_buleleng/core/theme/app_theme.dart';
 import 'package:cleango_buleleng/features/auth/provider/auth_provider.dart';
 import 'package:cleango_buleleng/features/auth/repository/auth_repository.dart';
+import 'package:cleango_buleleng/features/auth/screen/demo_accounts.dart';
 import 'package:cleango_buleleng/features/auth/screen/login_screen.dart';
 import 'package:cleango_buleleng/models/profile.dart';
 
@@ -200,14 +201,43 @@ void main() {
 
     Navigator.of(tester.element(find.text('Halaman Lupa Password'))).pop();
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Daftar sebagai Pelanggan'));
     await tester.tap(find.text('Daftar sebagai Pelanggan'));
     await tester.pumpAndSettle();
     expect(find.text('Daftar Pelanggan'), findsOneWidget);
 
     Navigator.of(tester.element(find.text('Daftar Pelanggan'))).pop();
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Daftar sebagai Mitra'));
     await tester.tap(find.text('Daftar sebagai Mitra'));
     await tester.pumpAndSettle();
     expect(find.text('Daftar Mitra'), findsOneWidget);
+  });
+
+  testWidgets('akun demo hanya muncul di debug dan dapat mengisi form', (
+    tester,
+  ) async {
+    final provider = AuthProvider(_FakeAuthDataSource())..loading = false;
+    await tester.pumpWidget(_app(provider));
+
+    expect(find.text('Akun Demo'), findsOneWidget);
+    await tester.tap(find.text('Akun Demo'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mitra terverifikasi'), findsOneWidget);
+    expect(find.text('Admin'), findsOneWidget);
+    await tester.ensureVisible(find.text('Isi otomatis').first);
+    await tester.tap(find.text('Isi otomatis').first);
+    await tester.pump();
+
+    expect(
+      tester.widget<TextField>(find.byType(TextField).at(0)).controller?.text,
+      DemoAccounts.pelanggan.email,
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField).at(1)).controller?.text,
+      DemoAccounts.pelanggan.password,
+    );
+    expect(tester.takeException(), isNull);
   });
 }

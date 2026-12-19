@@ -229,12 +229,7 @@ class AuthRepository implements AuthDataSource {
       if (row == null) {
         return null;
       }
-
-      try {
-        return Profile.fromJson(row);
-      } on FormatException {
-        return null;
-      }
+      return Profile.fromJson(row);
     } on AuthException catch (error) {
       if (_isInvalidSession(error)) {
         return null;
