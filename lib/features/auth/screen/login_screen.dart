@@ -84,10 +84,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.cleaning_services_outlined,
-                      color: Theme.of(context).colorScheme.primary,
-                      size: AppSpacing.xl * 2.5,
+                    Image.asset(
+                      'assets/logo/CleanGo Logo.png',
+                      width: AppSpacing.xl * 2.5,
+                      height: AppSpacing.xl * 2.5,
+                      fit: BoxFit.contain,
                       semanticLabel: 'Logo CleanGo',
                     ),
                     const SizedBox(height: AppSpacing.md),
